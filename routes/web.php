@@ -11,17 +11,18 @@ Route::middleware('guest')->group(function () {
     Route::post('login', [LoginController::class, 'store'])->name('login.store');
 });
 
-Route::middleware('auth')->group(function () {
+// O auth.session encerra as sessões abertas de um usuário quando a senha dele é trocada.
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('first-access', [FirstAccessController::class, 'edit'])->name('first-access.edit');
     Route::put('first-access', [FirstAccessController::class, 'update'])->name('first-access.update');
 });
 
-Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
+Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class])->group(function () {
     Route::redirect('/', '/trips');
 
-    Route::resource('users', UserController::class)->only(['index', 'create', 'store']);
+    Route::resource('users', UserController::class)->except(['show', 'destroy']);
 
     // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
     Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');

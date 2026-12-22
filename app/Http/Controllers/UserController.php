@@ -6,6 +6,7 @@ use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -27,6 +28,31 @@ class UserController extends Controller
         User::create([...$request->validated(), 'must_change_password' => true]);
 
         return redirect()->route('users.index')->with('success', 'Usuário cadastrado.');
+    }
+
+    public function edit(ListUsersRequest $request, User $user): View
+    {
+        return $this->list($request, $user);
+    }
+
+    public function update(UserRequest $request, User $user): RedirectResponse
+    {
+        $user->fill($request->safe(['name', 'email']));
+
+        if ($request->filled('password')) {
+            // A senha definida por outra pessoa é provisória. A que o usuário escolhe para si, não.
+            $user->password = $request->validated('password');
+            $user->must_change_password = $user->isNot($request->user());
+        }
+
+        $user->save();
+
+        if ($user->is($request->user())) {
+            // Sem isso, trocar a própria senha encerraria a sessão atual.
+            Auth::setUser($user);
+        }
+
+        return redirect()->route('users.index', $request->query())->with('success', 'Usuário atualizado.');
     }
 
     /**

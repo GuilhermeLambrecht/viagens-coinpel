@@ -15,6 +15,12 @@
             <x-table.row>
                 <x-table.cell label="Usuário">{{ $user->name }}</x-table.cell>
                 <x-table.cell label="E-mail">{{ $user->email }}</x-table.cell>
+                <x-table.actions>
+                    <x-floating-item :href="route('users.edit', ['user' => $user] + request()->query())">
+                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
+                        Editar usuário
+                    </x-floating-item>
+                </x-table.actions>
             </x-table.row>
         @endforeach
     </x-table>
