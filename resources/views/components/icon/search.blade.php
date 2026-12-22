@@ -1,0 +1,3 @@
+<svg {{ $attributes }} viewBox="0 0 21 21" aria-hidden="true">
+    <g fill="none" fill-rule="evenodd" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="5"/><path d="M17.571 17.5L12 12"/></g>
+</svg>

@@ -10,19 +10,33 @@
 /* Valores extraídos do Figma (Tour_projetos). Ao lado, o nome do estilo no Figma ou onde ele é usado. */
 @theme {
     --font-sans: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-label: 'Ubuntu', ui-sans-serif, system-ui, sans-serif; /* menu lateral e rótulos de campo */
+    --font-menu: 'Ubuntu', ui-sans-serif, system-ui, sans-serif; /* menu lateral */
 
     --color-primary: #593e75; /* Color Secondary */
-    --color-menu-active: rgb(56 92 111 / 28%); /* item ativo do menu lateral */
-    --color-line: #e5e5e5; /* Color Tertiary */
+    --color-menu-active: rgb(56 92 111 / 28%); /* fundo do item ativo do menu */
+    --color-menu-text: #f3f3f3; /* textos e ícones sobre o roxo */
+    --color-document: #2aa566; /* documento do ícone Viagens, quando ativo */
+    --color-line: #e5e5e5; /* Color Tertiary: bordas e divisórias */
 
+    --color-strong: #212121; /* Color Primary: cabeçalho de tabela e botões claros */
     --color-ink: #383838; /* Color Font Tertiary: títulos e valores */
-    --color-label: #7d7d7d; /* Cinza: rótulos de campo */
-    --color-muted: #9e9e9e; /* Color Font Primary: linhas de tabela */
+    --color-icon: #7d7d7d; /* Cinza: lupa e sino */
+    --color-icon-soft: #979797; /* Color Quaternary: fechar e lixeira da gaveta */
+    --color-muted: #9e9e9e; /* Color Font Primary: rótulos e linhas de tabela */
+    --color-placeholder: #bdbdbd; /* Color Font Secondary */
 
     --color-success: #6fcf97; /* viagem concluída */
     --color-warning: #f2c94c; /* Yellow: viagem em andamento */
     --color-danger: #eb5757; /* viagem cancelada */
 
     --radius-field: 5px; /* campos e botões */
+
+    --shadow-button: 0 0 8px rgb(0 0 0 / 10%); /* Filtrar, busca e Voltar */
+    --shadow-card: 0 0 10px rgb(0 0 0 / 15%); /* itens dos menus flutuantes */
+    --shadow-drawer: -6px 0 23px rgb(0 0 0 / 15%);
+}
+
+/* Esconde o que o Alpine controla até ele carregar. */
+[x-cloak] {
+    display: none !important;
 }
