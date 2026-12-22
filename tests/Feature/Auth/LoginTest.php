@@ -1,0 +1,119 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class LoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    #[TestWith(['/'])]
+    #[TestWith(['/trips'])]
+    #[TestWith(['/vehicles'])]
+    #[TestWith(['/drivers'])]
+    #[TestWith(['/users'])]
+    public function test_visitors_are_sent_to_the_login_page(string $path): void
+    {
+        $this->get($path)->assertRedirect('/login');
+    }
+
+    public function test_login_page_is_displayed(): void
+    {
+        $this->get('/login')->assertOk()->assertSeeInOrder(['Faça login:', 'E-mail', 'Senha', 'Entrar']);
+    }
+
+    public function test_user_can_log_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/trips');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_user_returns_to_the_requested_page_after_logging_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get('/vehicles');
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/vehicles');
+    }
+
+    public function test_email_is_not_case_sensitive(): void
+    {
+        $user = User::factory()->create(['email' => 'Maria@Example.com']);
+
+        $this->assertSame('maria@example.com', $user->email);
+
+        $this->post('/login', ['email' => 'MARIA@example.com', 'password' => 'password']);
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_wrong_password_is_rejected(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'errada'])
+            ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+
+        $this->assertGuest();
+    }
+
+    public function test_unknown_email_gets_the_same_message_as_a_wrong_password(): void
+    {
+        $this->post('/login', ['email' => 'ninguem@example.com', 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+    }
+
+    public function test_email_and_password_are_required(): void
+    {
+        $this->post('/login')->assertSessionHasErrors([
+            'email' => 'O campo e-mail é obrigatório.',
+            'password' => 'O campo senha é obrigatório.',
+        ]);
+    }
+
+    public function test_access_is_blocked_for_a_minute_after_five_wrong_attempts(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'errada']);
+        }
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Muitas tentativas de acesso.', session('errors')->first('email'));
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_logged_in_user_does_not_see_the_login_page(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/');
+    }
+
+    public function test_header_shows_the_name_of_the_logged_in_user(): void
+    {
+        $user = User::factory()->create(['name' => 'Maria Antônia']);
+
+        $this->actingAs($user)->get('/trips')->assertSee('Maria Antônia')->assertSee('Sair');
+    }
+
+    public function test_user_can_log_out(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/login');
+
+        $this->assertGuest();
+        $this->get('/trips')->assertRedirect('/login');
+    }
+}

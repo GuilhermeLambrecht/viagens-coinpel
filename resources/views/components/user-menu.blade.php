@@ -1,5 +1,5 @@
 @php
-    $name = auth()->user()?->name ?? 'Visitante';
+    $name = auth()->user()->name;
 @endphp
 
 <div {{ $attributes->class('relative') }} x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
@@ -18,10 +18,12 @@
             Usuários
         </x-floating-item>
 
-        {{-- A ação de sair entra junto com o login. --}}
-        <x-floating-item>
-            <x-slot:icon><x-icon.logout class="size-[27px]" /></x-slot:icon>
-            Sair
-        </x-floating-item>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <x-floating-item type="submit">
+                <x-slot:icon><x-icon.logout class="size-[27px]" /></x-slot:icon>
+                Sair
+            </x-floating-item>
+        </form>
     </div>
 </div>
