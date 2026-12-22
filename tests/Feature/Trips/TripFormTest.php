@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature\Trips;
+
+use App\Enums\TripRule;
+use App\Enums\TripStatus;
+use App\Models\Driver;
+use App\Models\Trip;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class TripFormTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Vehicle $vehicle;
+
+    private Driver $driver;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->vehicle = Vehicle::factory()->create(['prefix' => 202, 'chassis' => 'Scania', 'capacity' => 35]);
+        $this->driver = Driver::factory()->create(['name' => 'Carlos Vinícius', 'registration_number' => '12548795']);
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_page_has_the_figma_fields_and_the_arrival(): void
+    {
+        $this->get('/trips/create')->assertOk()->assertSeeInOrder([
+            'Voltar', 'Nova viagem', 'Em andamento',
+            'Informações da viagem:', 'Nome da viagem:', 'Regra:', 'Data:', 'Horário de Saída:', 'Origem:', 'Destino:', 'Valor da passagem avulsa:',
+            'Data de chegada:', 'Horário de chegada:',
+            'Dados do veículo:', 'Veículo:', '202 - Scania', 'Número de passageiros:',
+            'Motorista:', 'Nome:', 'Carlos Vinícius', 'Matrícula:',
+            'Finalizar cadastro', 'Cancelar',
+        ]);
+    }
+
+    public function test_trip_is_created(): void
+    {
+        $this->post('/trips', $this->validData())
+            ->assertRedirect('/trips')
+            ->assertSessionHas('success', 'Viagem cadastrada.');
+
+        $trip = Trip::sole();
+
+        $this->assertSame('ChocoFest', $trip->name);
+        $this->assertSame(TripStatus::InProgress, $trip->status);
+        $this->assertSame(TripRule::Tourism, $trip->rule);
+        $this->assertSame('2027-03-30 15:00', $trip->departure_at->format('Y-m-d H:i'));
+        $this->assertSame('2027-03-31 02:30', $trip->arrival_at->format('Y-m-d H:i'));
+        $this->assertSame('1250.50', $trip->ticket_price);
+        $this->assertTrue($trip->vehicle->is($this->vehicle));
+        $this->assertTrue($trip->driver->is($this->driver));
+    }
+
+    public function test_all_fields_are_required(): void
+    {
+        $this->post('/trips')->assertSessionHasErrors([
+            'status', 'name', 'rule', 'departure_date', 'departure_time', 'origin', 'destination', 'ticket_price',
+            'arrival_date', 'arrival_time', 'vehicle_id', 'driver_id',
+        ]);
+    }
+
+    #[TestWith(['R$ 40,00', '40.00'])]
+    #[TestWith(['R$ 1.250,5', '1250.50'])]
+    #[TestWith(['1.250', '1250.00'])]
+    #[TestWith(['40.50', '40.50'])]
+    #[TestWith(['0', '0.00'])]
+    public function test_ticket_price_is_read_in_the_brazilian_format(string $typed, string $saved): void
+    {
+        $this->post('/trips', $this->validData(['ticket_price' => $typed]))->assertSessionHasNoErrors();
+
+        $this->assertSame($saved, Trip::sole()->ticket_price);
+    }
+
+    #[TestWith(['ticket_price', 'quarenta'])]
+    #[TestWith(['ticket_price', '-10'])]
+    #[TestWith(['ticket_price', 'R$ 100.000,00'])]
+    #[TestWith(['ticket_price', 'R$ 10,999'])]
+    #[TestWith(['status', 'perdida'])]
+    #[TestWith(['rule', 'outra'])]
+    #[TestWith(['departure_date', '2027-02-31'])]
+    #[TestWith(['departure_time', '25:00'])]
+    #[TestWith(['vehicle_id', '999999'])]
+    #[TestWith(['driver_id', 'abc'])]
+    public function test_invalid_values_are_rejected(string $field, string $value): void
+    {
+        $this->post('/trips', $this->validData([$field => $value]))->assertSessionHasErrors($field);
+
+        $this->assertDatabaseEmpty('trips');
+    }
+
+    #[TestWith(['2027-03-30', '15:00'])]
+    #[TestWith(['2027-03-30', '14:59'])]
+    #[TestWith(['2027-03-29', '23:00'])]
+    public function test_arrival_must_be_after_the_departure(string $date, string $time): void
+    {
+        $this->post('/trips', $this->validData(['arrival_date' => $date, 'arrival_time' => $time]))
+            ->assertSessionHasErrors(['arrival_time' => 'A chegada deve ser depois da saída.']);
+    }
+
+    public function test_page_opens_with_the_trip_data(): void
+    {
+        $trip = Trip::factory()->for($this->vehicle)->for($this->driver)->create([
+            'destination' => 'Gramado', 'status' => TripStatus::Completed, 'departure_at' => '2027-03-30 15:00', 'arrival_at' => '2027-03-30 21:15', 'ticket_price' => 1250.5,
+        ]);
+
+        $response = $this->get("/trips/{$trip->id}/edit")->assertOk()
+            ->assertSeeInOrder(['<h1', 'Pelotas', 'Gramado', '</h1>'], false)
+            ->assertSee('value="2027-03-30"', false)
+            ->assertSee('value="15:00"', false)
+            ->assertSee('value="21:15"', false)
+            ->assertSee('value="R$ 1.250,50"', false)
+            ->assertSee('Salvar alterações');
+
+        $this->assertMatchesRegularExpression('/value="completed"[^>]*selected/', $response->getContent());
+        $this->assertMatchesRegularExpression("/value=\"{$this->vehicle->id}\"\s+selected/", $response->getContent());
+    }
+
+    public function test_trip_is_updated_and_returns_to_the_same_list(): void
+    {
+        $trip = Trip::factory()->create();
+
+        $this->put("/trips/{$trip->id}?rule=tourism&page=2", $this->validData(['status' => 'canceled']))
+            ->assertRedirect('/trips?rule=tourism&page=2')
+            ->assertSessionHas('success', 'Viagem atualizada.');
+
+        $this->assertSame(TripStatus::Canceled, $trip->refresh()->status);
+    }
+
+    public function test_typed_price_comes_back_unchanged_after_an_error(): void
+    {
+        $this->from('/trips/create')->followingRedirects()
+            ->post('/trips', $this->validData(['name' => '']))
+            ->assertSee('value="R$ 1.250,50"', false);
+    }
+
+    public function test_visitors_cannot_open_or_save(): void
+    {
+        $this->post('/logout');
+
+        $this->get('/trips/create')->assertRedirect('/login');
+        $this->post('/trips', $this->validData())->assertRedirect('/login');
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function validData(array $overrides = []): array
+    {
+        return [
+            'status' => 'in_progress',
+            'name' => 'ChocoFest',
+            'rule' => 'tourism',
+            'departure_date' => '2027-03-30',
+            'departure_time' => '15:00',
+            'origin' => 'Pelotas',
+            'destination' => 'Gramado',
+            'ticket_price' => 'R$ 1.250,50',
+            'arrival_date' => '2027-03-31',
+            'arrival_time' => '02:30',
+            'vehicle_id' => $this->vehicle->id,
+            'driver_id' => $this->driver->id,
+            ...$overrides,
+        ];
+    }
+}

@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
+use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
@@ -36,16 +37,12 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
         Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
 
+        Route::resource('trips', TripController::class)->except('show');
+
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');
         Route::view('statistics', 'coming-soon', ['title' => 'Estatísticas'])->name('statistics.index');
-        Route::view('trips', 'coming-soon', ['title' => 'Viagens'])->name('trips.index');
         Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');
         Route::view('packages', 'coming-soon', ['title' => 'Pacotes'])->name('packages.index');
-
-        // Demonstração do formulário de página inteira, até a tela de viagens existir. Disponível só no ambiente de desenvolvimento.
-        if (app()->isLocal()) {
-            Route::view('preview/form', 'preview.form')->name('preview.form');
-        }
     });
 });
