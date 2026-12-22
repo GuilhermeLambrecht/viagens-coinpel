@@ -1,0 +1,56 @@
+<?php
+
+namespace Tests\Feature;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class NavigationTest extends TestCase
+{
+    public function test_home_redirects_to_trips(): void
+    {
+        $this->get('/')->assertRedirect('/trips');
+    }
+
+    public function test_sidebar_lists_the_modules_in_the_figma_order(): void
+    {
+        $this->get('/trips')->assertSeeInOrder([
+            'aria-label="Menu principal"',
+            'Clientes', 'Motoristas', 'Estatísticas', 'Veículos', 'Viagens', 'Contratos', 'Pacotes',
+            '</nav>',
+        ], false);
+    }
+
+    #[DataProvider('modules')]
+    public function test_each_module_opens_and_is_highlighted_in_the_sidebar(string $path, string $title): void
+    {
+        $response = $this->get($path)->assertOk()->assertSee("<h1 class=\"text-xl font-medium\">{$title}</h1>", false);
+
+        $this->assertSame(1, substr_count($response->getContent(), 'aria-current="page"'));
+        $this->assertMatchesRegularExpression(
+            '#href="[^"]*'.$path.'"\s+aria-current="page"#',
+            $response->getContent(),
+        );
+    }
+
+    public static function modules(): array
+    {
+        return [
+            'clients' => ['/clients', 'Clientes'],
+            'drivers' => ['/drivers', 'Motoristas'],
+            'statistics' => ['/statistics', 'Estatísticas'],
+            'vehicles' => ['/vehicles', 'Veículos'],
+            'trips' => ['/trips', 'Viagens'],
+            'contracts' => ['/contracts', 'Contratos'],
+            'packages' => ['/packages', 'Pacotes'],
+        ];
+    }
+
+    public function test_users_page_is_reached_from_the_avatar_menu_and_not_the_sidebar(): void
+    {
+        $this->get('/users')
+            ->assertOk()
+            ->assertSee('href="'.route('users.index').'"', false)
+            ->assertDontSee('aria-current="page"', false);
+    }
+}
