@@ -33,6 +33,7 @@
 
     --shadow-button: 0 0 8px rgb(0 0 0 / 10%); /* Filtrar, busca e Voltar */
     --shadow-card: 0 0 10px rgb(0 0 0 / 15%); /* itens dos menus flutuantes */
+    --shadow-panel: 0 0 13px rgb(0 0 0 / 10%); /* cartões dos motoristas */
     --shadow-modal: 0 0 23px rgb(0 0 0 / 15%); /* janela da nova senha */
     --shadow-drawer: -6px 0 23px rgb(0 0 0 / 15%);
 }

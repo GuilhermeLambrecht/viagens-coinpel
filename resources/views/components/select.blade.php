@@ -1,4 +1,6 @@
-@props(['name', 'label', 'options', 'value' => null, 'placeholder' => 'Selecione', 'size' => 'sm'])
+@props(['name', 'label', 'options', 'value' => null, 'placeholder' => 'Selecione', 'size' => 'sm', 'compact' => false])
+
+{{-- Com :placeholder="false", a primeira opção já vem escolhida. O compact usa a seta pequena, para campos estreitos. --}}
 
 <x-field :$name :$label :$size>
     <div class="relative">
@@ -7,19 +9,27 @@
             name="{{ $name }}"
             @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
             {{ $attributes->class([
-                'w-full appearance-none rounded-field border bg-white pr-16 outline-primary',
+                'w-full appearance-none rounded-field border bg-white outline-primary disabled:text-muted',
+                'pr-8' => $compact,
+                'pr-16' => ! $compact,
                 'h-[37px] pl-[15px]' => $size === 'sm',
                 'h-[45px] pl-[31px]' => $size === 'lg',
                 'border-danger' => $errors->has($name),
                 'border-line' => ! $errors->has($name),
             ]) }}
         >
-            <option value="">{{ $placeholder }}</option>
+            @if ($placeholder !== false)
+                <option value="">{{ $placeholder }}</option>
+            @endif
             @foreach ($options as $key => $text)
                 <option value="{{ $key }}" @selected((string) old($name, $value) === (string) $key)>{{ $text }}</option>
             @endforeach
         </select>
 
-        <x-icon.chevron-down class="pointer-events-none absolute top-1/2 right-[28px] h-[11px] w-[30px] -translate-y-1/2 text-line" />
+        @if ($compact)
+            <x-icon.chevron-down-small class="pointer-events-none absolute top-1/2 right-3 h-2 w-[13px] -translate-y-1/2 text-placeholder" />
+        @else
+            <x-icon.chevron-down class="pointer-events-none absolute top-1/2 right-[28px] h-[11px] w-[30px] -translate-y-1/2 text-line" />
+        @endif
     </div>
 </x-field>
