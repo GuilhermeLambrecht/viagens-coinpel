@@ -7,6 +7,7 @@ use App\Http\Requests\ListVehiclesRequest;
 use App\Http\Requests\VehicleRequest;
 use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class VehicleController extends Controller
@@ -40,6 +41,13 @@ class VehicleController extends Controller
         $vehicle->update($request->validated());
 
         return redirect()->route('vehicles.index', $request->query())->with('success', 'Veículo atualizado.');
+    }
+
+    public function destroy(Request $request, Vehicle $vehicle): RedirectResponse
+    {
+        $vehicle->delete();
+
+        return redirect()->route('vehicles.index', $request->query())->with('success', 'Veículo deletado.');
     }
 
     /**

@@ -28,7 +28,7 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::post('users/{user}/block', [UserBlockController::class, 'store'])->name('users.block');
         Route::delete('users/{user}/block', [UserBlockController::class, 'destroy'])->name('users.unblock');
 
-        Route::resource('vehicles', VehicleController::class)->except(['show', 'destroy']);
+        Route::resource('vehicles', VehicleController::class)->except('show');
 
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');

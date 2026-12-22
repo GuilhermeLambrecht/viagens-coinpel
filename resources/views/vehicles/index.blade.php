@@ -40,6 +40,8 @@
                         <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
                         Editar veículo
                     </x-floating-item>
+
+                    <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->name">Deletar veículo</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
         @endforeach
@@ -54,4 +56,6 @@
     @if ($drawerVehicle)
         @include('vehicles.drawer', ['vehicle' => $drawerVehicle])
     @endif
+
+    <x-confirm-delete title="Deletar veículo" />
 </x-layouts.app>

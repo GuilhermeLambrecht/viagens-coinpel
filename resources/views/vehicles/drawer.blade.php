@@ -9,6 +9,12 @@
 @endphp
 
 <x-drawer title="Veículo" :close-url="$listUrl">
+    <x-slot:header-action>
+        @if ($vehicle->exists)
+            <x-drawer.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->name" label="Deletar veículo" />
+        @endif
+    </x-slot:header-action>
+
     <form method="POST" action="{{ $vehicle->exists ? route('vehicles.update', ['vehicle' => $vehicle] + $query) : route('vehicles.store') }}" class="flex min-h-0 flex-1 flex-col">
         @csrf
         @if ($vehicle->exists)
