@@ -13,3 +13,10 @@ Route::view('trips', 'coming-soon', ['title' => 'Viagens'])->name('trips.index')
 Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');
 Route::view('packages', 'coming-soon', ['title' => 'Pacotes'])->name('packages.index');
 Route::view('users', 'coming-soon', ['title' => 'Usuários'])->name('users.index');
+
+// Demonstração dos componentes, disponível só no ambiente de desenvolvimento.
+if (app()->isLocal()) {
+    Route::view('preview', 'preview.list', ['drawer' => false])->name('preview.list');
+    Route::view('preview/drawer', 'preview.list', ['drawer' => true])->name('preview.drawer');
+    Route::view('preview/form', 'preview.form')->name('preview.form');
+}
