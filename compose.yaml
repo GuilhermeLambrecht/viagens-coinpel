@@ -1,0 +1,22 @@
+services:
+    database:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_DATABASE}
+            POSTGRES_USER: ${DB_USERNAME}
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+        ports:
+            - "127.0.0.1:${DB_PORT}:5432"
+        volumes:
+            - database-data:/var/lib/postgresql/data
+            # Cria o banco usado pelos testes na primeira subida do container.
+            - ./docker/postgres/create-testing-database.sql:/docker-entrypoint-initdb.d/create-testing-database.sql:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    database-data:
