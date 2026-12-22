@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TripRule;
+use App\Enums\TripStatus;
+use App\Models\Concerns\Searchable;
+use Database\Factories\TripFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Trip extends Model
+{
+    /** @use HasFactory<TripFactory> */
+    use HasFactory, Searchable;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'status',
+        'rule',
+        'origin',
+        'destination',
+        'departure_at',
+        'arrival_at',
+        'ticket_price',
+        'vehicle_id',
+        'driver_id',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => TripStatus::InProgress->value,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => TripStatus::class,
+            'rule' => TripRule::class,
+            'departure_at' => 'datetime',
+            'arrival_at' => 'datetime',
+            'ticket_price' => 'decimal:2',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Vehicle, $this>
+     */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class);
+    }
+
+    /**
+     * @return BelongsTo<Driver, $this>
+     */
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
+    }
+
+    /**
+     * Valor da passagem no formato R$ 1.250,00.
+     */
+    public function formattedTicketPrice(): ?string
+    {
+        return $this->ticket_price === null ? null : 'R$ '.number_format((float) $this->ticket_price, 2, ',', '.');
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function searchableColumns(): array
+    {
+        return [
+            'name',
+            'origin',
+            'destination',
+            '(select prefix::text from vehicles where vehicles.id = trips.vehicle_id)',
+            '(select drivers.name from drivers where drivers.id = trips.driver_id)',
+        ];
+    }
+}
