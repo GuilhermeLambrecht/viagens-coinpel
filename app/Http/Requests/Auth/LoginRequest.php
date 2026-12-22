@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,7 +40,10 @@ class LoginRequest extends FormRequest
             $this->fail('auth.throttle', ['seconds' => RateLimiter::availableIn($this->throttleKey())]);
         }
 
-        if (! Auth::attempt($this->validated())) {
+        // O aviso de bloqueio só aparece com a senha certa, para não revelar quais e-mails têm cadastro.
+        $isNotBlocked = fn (User $user) => $user->isBlocked() ? $this->fail('auth.blocked') : true;
+
+        if (! Auth::attemptWhen($this->validated(), $isNotBlocked)) {
             RateLimiter::hit($this->throttleKey());
 
             $this->fail('auth.failed');

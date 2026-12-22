@@ -1,7 +1,7 @@
 {{-- Campos no tamanho usado em páginas inteiras, como o detalhe da viagem. --}}
 <x-layouts.app title="Componentes: formulário">
     <x-slot:toolbar>
-        <x-button variant="light" :href="route('preview.list')" class="w-28">Voltar</x-button>
+        <x-button variant="light" :href="route('trips.index')" class="w-28">Voltar</x-button>
     </x-slot:toolbar>
 
     <div class="flex flex-col gap-5 p-4 lg:px-[30px]">
