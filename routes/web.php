@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,8 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::redirect('/', '/trips');
 
+    Route::resource('users', UserController::class)->only(['index', 'create', 'store']);
+
     // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
     Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');
     Route::view('drivers', 'coming-soon', ['title' => 'Motoristas'])->name('drivers.index');
@@ -28,7 +31,6 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::view('trips', 'coming-soon', ['title' => 'Viagens'])->name('trips.index');
     Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');
     Route::view('packages', 'coming-soon', ['title' => 'Pacotes'])->name('packages.index');
-    Route::view('users', 'coming-soon', ['title' => 'Usuários'])->name('users.index');
 
     // Demonstração dos componentes, disponível só no ambiente de desenvolvimento.
     if (app()->isLocal()) {

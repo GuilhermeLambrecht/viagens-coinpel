@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -64,5 +65,20 @@ class User extends Authenticatable
     protected function email(): Attribute
     {
         return Attribute::set(fn (string $value) => Str::lower($value));
+    }
+
+    /**
+     * Busca por parte do nome ou do e-mail, sem diferenciar maiúsculas nem acentos.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeSearch(Builder $query, string $text): void
+    {
+        // Escapa os curingas do LIKE, para "_" e "%" serem buscados como texto.
+        $term = '%'.addcslashes($text, '\\%_').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->whereRaw('unaccent(name) ILIKE unaccent(?)', [$term])
+            ->orWhereRaw('email ILIKE ?', [$term]));
     }
 }
