@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VehicleController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
 use Illuminate\Support\Facades\Route;
@@ -27,11 +28,12 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::post('users/{user}/block', [UserBlockController::class, 'store'])->name('users.block');
         Route::delete('users/{user}/block', [UserBlockController::class, 'destroy'])->name('users.unblock');
 
+        Route::resource('vehicles', VehicleController::class)->except(['show', 'destroy']);
+
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');
         Route::view('drivers', 'coming-soon', ['title' => 'Motoristas'])->name('drivers.index');
         Route::view('statistics', 'coming-soon', ['title' => 'Estatísticas'])->name('statistics.index');
-        Route::view('vehicles', 'coming-soon', ['title' => 'Veículos'])->name('vehicles.index');
         Route::view('trips', 'coming-soon', ['title' => 'Viagens'])->name('trips.index');
         Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');
         Route::view('packages', 'coming-soon', ['title' => 'Pacotes'])->name('packages.index');

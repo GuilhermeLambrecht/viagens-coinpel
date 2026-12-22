@@ -35,7 +35,9 @@ class NavigationTest extends TestCase
     #[DataProvider('modules')]
     public function test_each_module_opens_and_is_highlighted_in_the_sidebar(string $path, string $title): void
     {
-        $response = $this->get($path)->assertOk()->assertSee("<h1 class=\"text-xl font-medium\">{$title}</h1>", false);
+        $response = $this->get($path)->assertOk();
+
+        $this->assertMatchesRegularExpression("#<h1[^>]*>{$title}</h1>#", $response->getContent());
 
         $this->assertSame(1, substr_count($response->getContent(), 'aria-current="page"'));
         $this->assertMatchesRegularExpression(
