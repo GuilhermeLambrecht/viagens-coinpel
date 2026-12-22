@@ -18,10 +18,11 @@
     <ul class="grid grid-cols-1 gap-5 p-4 lg:grid-cols-2 lg:pt-[19px] lg:pr-8 lg:pl-[22px]">
         @foreach ($drivers as $driver)
             <li class="relative flex min-h-[118px] items-center gap-[25px] rounded-field bg-white pl-5 shadow-panel xl:pl-[47px]">
-                <x-avatar :name="$driver->name" text-size="text-3xl" class="size-[77px] shrink-0" />
+                <x-avatar :name="$driver->name" :src="$driver->photoUrl()" text-size="text-3xl" class="size-[77px] shrink-0" />
 
                 <div class="min-w-0 flex-1 pr-14 leading-[19px]">
-                    <p class="truncate font-bold">{{ $driver->name }}</p>
+                    {{-- O link cobre o cartão inteiro. --}}
+                    <a href="{{ route('drivers.show', ['driver' => $driver] + $query) }}" class="block truncate font-bold after:absolute after:inset-0 after:rounded-field">{{ $driver->name }}</a>
                     <p class="mt-1.5 truncate text-muted">{{ $driver->email }}</p>
                 </div>
 
@@ -44,6 +45,6 @@
     <x-pagination :paginator="$drivers" />
 
     @if ($drawerDriver)
-        @include('drivers.form', ['driver' => $drawerDriver])
+        @include($drawerView, ['driver' => $drawerDriver])
     @endif
 </x-layouts.app>

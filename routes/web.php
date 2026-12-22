@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverPhotoController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
@@ -31,7 +32,9 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
 
         Route::resource('vehicles', VehicleController::class)->except('show');
 
-        Route::resource('drivers', DriverController::class)->except(['show', 'destroy']);
+        Route::resource('drivers', DriverController::class)->except('destroy');
+        Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
+        Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
 
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');

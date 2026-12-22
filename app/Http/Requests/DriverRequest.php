@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\LicenseCategory;
 use App\Enums\State;
+use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
 use App\Rules\Cpf;
 use Closure;
@@ -15,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class DriverRequest extends FormRequest
 {
+    use ValidatesPhoto;
+
     protected function prepareForValidation(): void
     {
         // Estes campos são aceitos com ou sem pontuação, e salvos só com os números.
@@ -57,6 +60,8 @@ class DriverRequest extends FormRequest
             'license_category' => ['exclude_unless:has_license,1', 'required', Rule::enum(LicenseCategory::class)],
             'license_number' => ['exclude_unless:has_license,1', 'bail', 'required', 'string', 'digits:11', $uniqueDriver()],
             'license_expiry' => ['exclude_unless:has_license,1', 'bail', 'required', 'date_format:m/y', $this->licenseIsNotExpired(...)],
+
+            'photo' => ['nullable', ...$this->photoRules()],
         ];
     }
 
@@ -82,7 +87,7 @@ class DriverRequest extends FormRequest
         $data = $this->validated();
 
         return [
-            ...Arr::except($data, ['has_license', 'license_expiry']),
+            ...Arr::except($data, ['has_license', 'license_expiry', 'photo']),
             'license_number' => $data['license_number'] ?? null,
             'license_category' => $data['license_category'] ?? null,
             'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry']) : null,
@@ -110,6 +115,7 @@ class DriverRequest extends FormRequest
             'phone.regex' => 'Informe um telefone com DDD, como (53) 984492078.',
             'license_number.digits' => 'Informe os 11 números da CNH.',
             'license_expiry.date_format' => 'Informe o mês e o ano, como 08/30.',
+            ...$this->photoMessages(),
         ];
     }
 

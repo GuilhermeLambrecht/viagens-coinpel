@@ -20,32 +20,46 @@ class DriverController extends Controller
 
     public function create(ListDriversRequest $request): View
     {
-        return $this->list($request, new Driver);
+        return $this->list($request, new Driver, 'drivers.form');
     }
 
     public function store(DriverRequest $request): RedirectResponse
     {
-        Driver::create($request->driverData());
+        $this->save($request, new Driver);
 
         return redirect()->route('drivers.index')->with('success', 'Motorista cadastrado.');
     }
 
+    public function show(ListDriversRequest $request, Driver $driver): View
+    {
+        return $this->list($request, $driver, 'drivers.details');
+    }
+
     public function edit(ListDriversRequest $request, Driver $driver): View
     {
-        return $this->list($request, $driver);
+        return $this->list($request, $driver, 'drivers.form');
     }
 
     public function update(DriverRequest $request, Driver $driver): RedirectResponse
     {
-        $driver->update($request->driverData());
+        $this->save($request, $driver);
 
         return redirect()->route('drivers.index', $request->query())->with('success', 'Motorista atualizado.');
     }
 
+    private function save(DriverRequest $request, Driver $driver): void
+    {
+        $driver->fill($request->driverData())->save();
+
+        if ($photo = $request->file('photo')) {
+            $driver->replacePhoto($photo);
+        }
+    }
+
     /**
-     * Mostra a lista. Quando recebe um motorista, abre por cima a gaveta com os dados dele.
+     * Mostra a lista. Quando recebe um motorista, abre por cima a gaveta com os detalhes ou o formulário dele.
      */
-    private function list(ListDriversRequest $request, ?Driver $drawerDriver = null): View
+    private function list(ListDriversRequest $request, ?Driver $drawerDriver = null, ?string $drawerView = null): View
     {
         $alphabetically = fn (string $column) => "{$column} COLLATE \"pt-BR-x-icu\"";
 
@@ -60,6 +74,7 @@ class DriverController extends Controller
             'drivers' => $this->paginate($query, 'drivers.index'),
             'cities' => Driver::query()->groupBy('city')->orderByRaw($alphabetically('city'))->pluck('city', 'city')->all(),
             'drawerDriver' => $drawerDriver,
+            'drawerView' => $drawerView,
         ]);
     }
 }

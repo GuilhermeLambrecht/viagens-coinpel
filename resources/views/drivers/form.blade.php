@@ -13,6 +13,7 @@
     <form
         method="POST"
         action="{{ $driver->exists ? route('drivers.update', ['driver' => $driver] + $query) : route('drivers.store') }}"
+        enctype="multipart/form-data"
         class="min-h-0 flex-1 overflow-y-auto"
     >
         @csrf
@@ -55,6 +56,27 @@
                     <x-input name="license_number" label="Número da CNH" :value="$driver->license_number" x-mask="99999999999" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
                     <x-input name="license_expiry" label="Validade" :value="$driver->license_expires_at?->format('m/y')" x-mask="99/99" placeholder="MM/AA" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
                 </div>
+            </x-drawer.section>
+
+            <x-drawer.section id="photo" title="Foto de perfil" class="gap-4!">
+                <label x-data="photoPicker" class="relative flex cursor-pointer flex-col items-center gap-4 self-center rounded-field outline-offset-4 outline-primary has-focus-visible:outline-2">
+                    <span class="relative size-[137px] overflow-hidden rounded-full bg-line">
+                        @if ($driver->photo_path)
+                            <img src="{{ $driver->photoUrl() }}" alt="" class="size-full object-cover blur-[3px]">
+                        @endif
+                        <span class="absolute inset-0 flex items-center justify-center bg-[#5b5b5b]/40 text-white"><x-icon.camera class="size-9" /></span>
+                        <img x-show="preview" x-cloak :src="preview" alt="Foto escolhida" class="absolute inset-0 size-full object-cover">
+                    </span>
+
+                    <span class="text-sm leading-4 font-medium text-primary underline">Escolher foto</span>
+
+                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" @error('photo') aria-invalid="true" @enderror aria-describedby="photo-error" @change="choose($el)">
+                    <span id="photo-error" role="alert" class="text-sm text-danger empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
+                </label>
+
+                @if ($errors->any() && ! $errors->has('photo'))
+                    <p class="text-center text-sm text-muted">Se tinha escolhido uma foto, escolha de novo.</p>
+                @endif
             </x-drawer.section>
         </x-drawer.body>
 

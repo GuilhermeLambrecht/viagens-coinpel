@@ -8,6 +8,8 @@ use App\Models\Concerns\Searchable;
 use Database\Factories\DriverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class Driver extends Model
 {
@@ -34,6 +36,15 @@ class Driver extends Model
         'license_category',
         'license_expires_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleted(function (Driver $driver) {
+            if ($driver->photo_path) {
+                Storage::delete($driver->photo_path);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -67,6 +78,30 @@ class Driver extends Model
     public function formattedPhone(): string
     {
         return preg_replace('/^(\d{2})(\d+)$/', '($1) $2', (string) $this->phone);
+    }
+
+    /**
+     * A foto fica fora da pasta pública. O "v" muda junto com ela, para o navegador não mostrar a antiga.
+     */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path
+            ? route('drivers.photo.show', ['driver' => $this, 'v' => substr(md5($this->photo_path), 0, 8)])
+            : null;
+    }
+
+    /**
+     * Salva a foto nova e apaga a anterior.
+     */
+    public function replacePhoto(UploadedFile $photo): void
+    {
+        $previousPath = $this->photo_path;
+
+        $this->forceFill(['photo_path' => $photo->store('drivers')])->save();
+
+        if ($previousPath) {
+            Storage::delete($previousPath);
+        }
     }
 
     /**
