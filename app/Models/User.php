@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\UserStatus;
+use App\Models\Concerns\Searchable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, Searchable;
 
     /**
      * The attributes that are mass assignable.
@@ -96,17 +97,10 @@ class User extends Authenticatable
     }
 
     /**
-     * Busca por parte do nome ou do e-mail, sem diferenciar maiúsculas nem acentos.
-     *
-     * @param  Builder<User>  $query
+     * @return list<string>
      */
-    public function scopeSearch(Builder $query, string $text): void
+    protected function searchableColumns(): array
     {
-        // Escapa os curingas do LIKE, para "_" e "%" serem buscados como texto.
-        $term = '%'.addcslashes($text, '\\%_').'%';
-
-        $query->where(fn (Builder $query) => $query
-            ->whereRaw('unaccent(name) ILIKE unaccent(?)', [$term])
-            ->orWhereRaw('email ILIKE ?', [$term]));
+        return ['name', 'email'];
     }
 }

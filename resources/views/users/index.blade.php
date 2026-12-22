@@ -7,7 +7,7 @@
     <x-slot:toolbar>
         <x-toolbar :action="route('users.index')" :add-url="route('users.create', $query)" add-label="Adicionar usuário" search-label="Pesquisar usuário">
             <x-slot:filters>
-                <x-select name="status" label="Situação" :options="App\Enums\UserStatus::options()" :value="request('status')" placeholder="Todas" />
+                <x-toolbar.filter name="status" label="Situação" :options="App\Enums\UserStatus::options()" placeholder="Todas" />
             </x-slot:filters>
         </x-toolbar>
     </x-slot:toolbar>
@@ -49,10 +49,7 @@
                     @endcan
 
                     @can('delete', $user)
-                        <x-floating-item @click="$dispatch('confirm-delete', {{ Js::from(['url' => route('users.destroy', ['user' => $user] + $query), 'name' => $user->name]) }})">
-                            <x-slot:icon><x-icon.trash class="size-6" /></x-slot:icon>
-                            Deletar usuário
-                        </x-floating-item>
+                        <x-row-actions.delete :url="route('users.destroy', ['user' => $user] + $query)" :name="$user->name">Deletar usuário</x-row-actions.delete>
                     @endcan
                 </x-table.actions>
             </x-table.row>
