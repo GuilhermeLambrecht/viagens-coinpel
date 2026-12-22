@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -11,6 +13,11 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
+    Route::get('first-access', [FirstAccessController::class, 'edit'])->name('first-access.edit');
+    Route::put('first-access', [FirstAccessController::class, 'update'])->name('first-access.update');
+});
+
+Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::redirect('/', '/trips');
 
     // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
