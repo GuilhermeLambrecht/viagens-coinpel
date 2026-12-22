@@ -7,7 +7,9 @@ use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -54,6 +56,15 @@ class UserController extends Controller
         }
 
         return redirect()->route('users.index', $request->query())->with('success', 'Usuário atualizado.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('delete', $user);
+
+        $user->delete();
+
+        return redirect()->route('users.index', $request->query())->with('success', 'Usuário deletado.');
     }
 
     /**

@@ -23,7 +23,7 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
     Route::middleware(EnsurePasswordIsChanged::class)->group(function () {
         Route::redirect('/', '/trips');
 
-        Route::resource('users', UserController::class)->except(['show', 'destroy']);
+        Route::resource('users', UserController::class)->except('show');
         Route::post('users/{user}/block', [UserBlockController::class, 'store'])->name('users.block');
         Route::delete('users/{user}/block', [UserBlockController::class, 'destroy'])->name('users.unblock');
 

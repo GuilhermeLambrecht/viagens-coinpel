@@ -7,6 +7,14 @@
 @endphp
 
 <x-drawer title="Usuário" :close-url="$listUrl">
+    <x-slot:header-action>
+        @if ($user->exists && auth()->user()->can('delete', $user))
+            <button type="button" aria-label="Deletar usuário" @click="$dispatch('confirm-delete', {{ Js::from(['url' => route('users.destroy', ['user' => $user] + $query), 'name' => $user->name]) }})">
+                <x-icon.trash class="size-[21px]" />
+            </button>
+        @endif
+    </x-slot:header-action>
+
     <form method="POST" action="{{ $user->exists ? route('users.update', ['user' => $user] + $query) : route('users.store') }}" class="flex min-h-0 flex-1 flex-col">
         @csrf
         @if ($user->exists)

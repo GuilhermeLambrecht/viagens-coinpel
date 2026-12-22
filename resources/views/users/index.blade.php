@@ -47,6 +47,13 @@
                             </x-floating-item>
                         </form>
                     @endcan
+
+                    @can('delete', $user)
+                        <x-floating-item @click="$dispatch('confirm-delete', {{ Js::from(['url' => route('users.destroy', ['user' => $user] + $query), 'name' => $user->name]) }})">
+                            <x-slot:icon><x-icon.trash class="size-6" /></x-slot:icon>
+                            Deletar usuário
+                        </x-floating-item>
+                    @endcan
                 </x-table.actions>
             </x-table.row>
         @endforeach
@@ -61,4 +68,6 @@
     @if ($drawerUser)
         @include('users.drawer', ['user' => $drawerUser])
     @endif
+
+    <x-confirm-delete title="Deletar usuário" />
 </x-layouts.app>
