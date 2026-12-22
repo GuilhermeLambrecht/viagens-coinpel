@@ -5,7 +5,7 @@
     $listUrl = route('trips.index', $query);
 @endphp
 
-<x-layouts.app :title="$trip->exists ? $trip->name : 'Nova viagem'">
+<x-layouts.app :title="$trip->exists ? $trip->name : 'Nova viagem'" :bell="false">
     <x-slot:toolbar>
         <x-button variant="light" :href="$listUrl" class="w-28">Voltar</x-button>
     </x-slot:toolbar>

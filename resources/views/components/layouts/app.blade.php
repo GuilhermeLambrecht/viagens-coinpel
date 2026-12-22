@@ -1,4 +1,4 @@
-@props(['title'])
+@props(['title', 'bell' => true])
 
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -13,7 +13,7 @@
 
     <div class="lg:pl-[188px]">
         {{-- No celular: menu e avatar na primeira linha, barra de ações na segunda. --}}
-        <header class="flex flex-wrap items-center gap-4 p-4 lg:h-[79px] lg:flex-nowrap lg:items-start lg:gap-[85px] lg:pt-[30px] lg:pr-[25px] lg:pb-0 lg:pl-[15px]">
+        <header class="relative flex flex-wrap items-center gap-4 p-4 lg:h-[79px] lg:flex-nowrap lg:items-start lg:gap-[85px] lg:pt-[30px] lg:pr-[25px] lg:pb-0 lg:pl-[15px]">
             <button type="button" class="lg:hidden" aria-label="Abrir menu" @click="menuOpen = true">
                 <x-icon.menu class="size-7 text-primary" />
             </button>
@@ -22,7 +22,14 @@
                 {{ $toolbar ?? '' }}
             </div>
 
-            <x-user-menu class="ml-auto shrink-0" />
+            {{-- O sino fica a 24px da busca, dentro do espaço de 85px entre ela e o avatar. --}}
+            <div @class(['ml-auto flex shrink-0 items-center gap-5 lg:items-start lg:gap-[31px]', 'lg:-ml-[61px]' => $bell])>
+                @if ($bell)
+                    <x-upcoming-trips class="lg:mt-1" />
+                @endif
+
+                <x-user-menu />
+            </div>
         </header>
 
         <main>

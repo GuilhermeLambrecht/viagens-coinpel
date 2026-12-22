@@ -6,6 +6,7 @@ use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Concerns\Searchable;
 use Database\Factories\TripFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -66,6 +67,16 @@ class Trip extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
+    }
+
+    /**
+     * Viagens que ainda vão acontecer e saem nas próximas 24 horas.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeLeavingSoon(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->whereBetween('departure_at', [now(), now()->addDay()]);
     }
 
     /**
