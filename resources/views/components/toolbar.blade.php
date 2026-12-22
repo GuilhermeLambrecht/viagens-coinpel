@@ -1,7 +1,7 @@
 @props(['action', 'addUrl', 'addLabel', 'searchLabel', 'filters' => null])
 
 {{-- Barra das listagens: adicionar, filtrar e pesquisar. Busca e filtros vão juntos na mesma consulta. --}}
-<form method="GET" action="{{ $action }}" class="flex flex-wrap gap-[15px]">
+<form method="GET" action="{{ $action }}" class="flex flex-wrap gap-[15px] lg:flex-nowrap">
     <x-button :href="$addUrl" class="font-medium">+ {{ $addLabel }}</x-button>
 
     @if ($filters)
