@@ -48,6 +48,8 @@
                         <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
                         Editar viagem
                     </x-floating-item>
+
+                    <x-row-actions.delete :url="route('trips.destroy', ['trip' => $trip] + $query)" :name="$trip->name">Deletar viagem</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
         @endforeach
@@ -58,4 +60,6 @@
     @endif
 
     <x-pagination :paginator="$trips" />
+
+    <x-confirm-delete title="Deletar viagem" />
 </x-layouts.app>

@@ -9,6 +9,7 @@ use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TripController extends Controller
@@ -50,6 +51,13 @@ class TripController extends Controller
         $trip->update($request->tripData());
 
         return redirect()->route('trips.index', $request->query())->with('success', 'Viagem atualizada.');
+    }
+
+    public function destroy(Request $request, Trip $trip): RedirectResponse
+    {
+        $trip->delete();
+
+        return redirect()->route('trips.index', $request->query())->with('success', 'Viagem deletada.');
     }
 
     private function form(Trip $trip): View

@@ -10,6 +10,7 @@ use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Vehicle extends Model
 {
@@ -49,6 +50,14 @@ class Vehicle extends Model
             'seat_type' => SeatType::class,
             'amenities' => AsEnumCollection::of(Amenity::class),
         ];
+    }
+
+    /**
+     * @return HasMany<Trip, $this>
+     */
+    public function trips(): HasMany
+    {
+        return $this->hasMany(Trip::class);
     }
 
     /**

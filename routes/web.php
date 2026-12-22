@@ -37,7 +37,7 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
         Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
 
-        Route::resource('trips', TripController::class)->except(['show', 'destroy']);
+        Route::resource('trips', TripController::class)->except('show');
 
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');

@@ -50,9 +50,15 @@ class DriverController extends Controller
 
     public function destroy(Request $request, Driver $driver): RedirectResponse
     {
+        $list = redirect()->route('drivers.index', $request->query());
+
+        if ($driver->trips()->exists()) {
+            return $list->with('error', "{$driver->name} tem viagens cadastradas e não pode ser deletado.");
+        }
+
         $driver->delete();
 
-        return redirect()->route('drivers.index', $request->query())->with('success', 'Motorista deletado.');
+        return $list->with('success', 'Motorista deletado.');
     }
 
     private function save(DriverRequest $request, Driver $driver): void

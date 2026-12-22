@@ -45,9 +45,15 @@ class VehicleController extends Controller
 
     public function destroy(Request $request, Vehicle $vehicle): RedirectResponse
     {
+        $list = redirect()->route('vehicles.index', $request->query());
+
+        if ($vehicle->trips()->exists()) {
+            return $list->with('error', "O veículo {$vehicle->prefix} tem viagens cadastradas e não pode ser deletado.");
+        }
+
         $vehicle->delete();
 
-        return redirect()->route('vehicles.index', $request->query())->with('success', 'Veículo deletado.');
+        return $list->with('success', 'Veículo deletado.');
     }
 
     /**
