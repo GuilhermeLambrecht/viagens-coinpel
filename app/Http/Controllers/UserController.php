@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserStatus;
 use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
@@ -62,6 +63,7 @@ class UserController extends Controller
     {
         $query = User::query()
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
+            ->when($request->validated('status'), fn ($query, $status) => $query->status(UserStatus::from($status)))
             // Ordem do português: sem isso, "João" viria depois de "Jones".
             ->orderByRaw('name COLLATE "pt-BR-x-icu"')
             ->orderBy('id');

@@ -52,4 +52,11 @@ class UserFactory extends Factory
             'must_change_password' => true,
         ]);
     }
+
+    public function blocked(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'blocked_at' => now(),
+        ]);
+    }
 }

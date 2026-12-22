@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -56,6 +57,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -65,6 +67,32 @@ class User extends Authenticatable
     protected function email(): Attribute
     {
         return Attribute::set(fn (string $value) => Str::lower($value));
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    public function block(): void
+    {
+        $this->forceFill(['blocked_at' => now()])->save();
+    }
+
+    public function unblock(): void
+    {
+        $this->forceFill(['blocked_at' => null])->save();
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     */
+    public function scopeStatus(Builder $query, UserStatus $status): void
+    {
+        match ($status) {
+            UserStatus::Active => $query->whereNull('blocked_at'),
+            UserStatus::Blocked => $query->whereNotNull('blocked_at'),
+        };
     }
 
     /**

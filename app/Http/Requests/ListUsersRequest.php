@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\UserStatus;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ListUsersRequest extends FormRequest
 {
@@ -18,6 +20,7 @@ class ListUsersRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::enum(UserStatus::class)],
         ];
     }
 }
