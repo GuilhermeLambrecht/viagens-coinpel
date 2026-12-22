@@ -24,6 +24,7 @@
 
 ## Checklist
 
+- [ ] A branch de destino é a `homolog`
 - [ ] Segue o design do Figma (campos, textos e cores)
 - [ ] Funciona no celular
 - [ ] Tem testes para as regras de negócio

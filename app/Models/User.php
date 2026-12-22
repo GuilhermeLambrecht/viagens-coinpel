@@ -3,15 +3,20 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserStatus;
+use App\Models\Concerns\Searchable;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, Searchable;
 
     /**
      * The attributes that are mass assignable.
@@ -22,6 +27,14 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'must_change_password',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'must_change_password' => false,
     ];
 
     /**
@@ -44,6 +57,50 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
+    }
+
+    /**
+     * O Postgres diferencia maiúsculas de minúsculas, então o e-mail é sempre salvo em minúsculas.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(fn (string $value) => Str::lower($value));
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    public function block(): void
+    {
+        $this->forceFill(['blocked_at' => now()])->save();
+    }
+
+    public function unblock(): void
+    {
+        $this->forceFill(['blocked_at' => null])->save();
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     */
+    public function scopeStatus(Builder $query, UserStatus $status): void
+    {
+        match ($status) {
+            UserStatus::Active => $query->whereNull('blocked_at'),
+            UserStatus::Blocked => $query->whereNotNull('blocked_at'),
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function searchableColumns(): array
+    {
+        return ['name', 'email'];
     }
 }

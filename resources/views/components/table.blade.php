@@ -5,7 +5,7 @@
     <thead class="hidden lg:table-header-group">
         <tr class="h-[62px] border-b border-line">
             {{ $head }}
-            <th scope="col" class="w-[100px]"><span class="sr-only">Ações</span></th>
+            <th scope="col" class="w-[60px] xl:w-[100px]"><span class="sr-only">Ações</span></th>
         </tr>
     </thead>
     <tbody class="block px-4 lg:table-row-group">

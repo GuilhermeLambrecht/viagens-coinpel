@@ -2,11 +2,22 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class NavigationTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
     public function test_home_redirects_to_trips(): void
     {
         $this->get('/')->assertRedirect('/trips');
@@ -24,7 +35,9 @@ class NavigationTest extends TestCase
     #[DataProvider('modules')]
     public function test_each_module_opens_and_is_highlighted_in_the_sidebar(string $path, string $title): void
     {
-        $response = $this->get($path)->assertOk()->assertSee("<h1 class=\"text-xl font-medium\">{$title}</h1>", false);
+        $response = $this->get($path)->assertOk();
+
+        $this->assertMatchesRegularExpression("#<h1[^>]*>{$title}</h1>#", $response->getContent());
 
         $this->assertSame(1, substr_count($response->getContent(), 'aria-current="page"'));
         $this->assertMatchesRegularExpression(
