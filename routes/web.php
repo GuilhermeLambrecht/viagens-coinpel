@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\DriverController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
@@ -30,9 +31,10 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
 
         Route::resource('vehicles', VehicleController::class)->except('show');
 
+        Route::resource('drivers', DriverController::class)->except(['show', 'destroy']);
+
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('clients', 'coming-soon', ['title' => 'Clientes'])->name('clients.index');
-        Route::view('drivers', 'coming-soon', ['title' => 'Motoristas'])->name('drivers.index');
         Route::view('statistics', 'coming-soon', ['title' => 'Estatísticas'])->name('statistics.index');
         Route::view('trips', 'coming-soon', ['title' => 'Viagens'])->name('trips.index');
         Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');

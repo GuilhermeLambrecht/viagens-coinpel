@@ -1,0 +1,66 @@
+{{-- A mesma gaveta cadastra e edita. --}}
+@php
+    // Mantém a busca, os filtros e a página da lista ao salvar ou fechar.
+    $query = request()->query();
+    $listUrl = route('drivers.index', $query);
+
+    // No cadastro, a CNH começa em "Sim".
+    $hasLicense = $driver->exists ? (string) (int) $driver->hasLicense() : '1';
+@endphp
+
+<x-drawer title="Motorista" :close-url="$listUrl">
+    {{-- O formulário é longo, então os botões rolam junto com os campos. --}}
+    <form
+        method="POST"
+        action="{{ $driver->exists ? route('drivers.update', ['driver' => $driver] + $query) : route('drivers.store') }}"
+        class="min-h-0 flex-1 overflow-y-auto"
+    >
+        @csrf
+        @if ($driver->exists)
+            @method('PUT')
+        @endif
+
+        <x-drawer.body gap="gap-[30px]">
+            <x-drawer.section id="personal" title="Dados pessoais">
+                <x-input name="name" label="Nome completo" :value="$driver->name" maxlength="255" autocomplete="off" required autofocus />
+                <x-input name="birth_date" label="Data de nascimento" type="date" :value="$driver->birth_date?->format('Y-m-d')" min="1900-01-02" :max="today()->subDay()->format('Y-m-d')" required />
+                <x-input name="registration_number" label="Matrícula" :value="$driver->registration_number" maxlength="20" autocomplete="off" required />
+                <x-input name="cpf" label="CPF" :value="$driver->formattedCpf()" x-mask="999.999.999-99" inputmode="numeric" autocomplete="off" required />
+                <x-input name="rg" label="RG" :value="$driver->rg" maxlength="20" autocomplete="off" required />
+            </x-drawer.section>
+
+            <x-drawer.section id="address" title="Endereço">
+                <x-input name="zip_code" label="CEP" :value="$driver->zip_code" x-mask="99999999" inputmode="numeric" autocomplete="off" required />
+                <x-input name="street" label="Logradouro" :value="$driver->street" maxlength="255" autocomplete="off" required />
+                <x-input name="street_number" label="Número" :value="$driver->street_number" maxlength="10" autocomplete="off" required />
+
+                <div class="grid grid-cols-2 gap-5">
+                    <x-input name="city" label="Cidade" :value="$driver->city" maxlength="255" autocomplete="off" required />
+                    <x-select name="state" label="Estado" :options="App\Enums\State::options()" :value="$driver->state?->value" compact required />
+                </div>
+            </x-drawer.section>
+
+            <x-drawer.section id="contact" title="Contato">
+                <x-input name="email" label="Email" type="email" :value="$driver->email" maxlength="255" autocomplete="off" required />
+                <x-input name="phone" label="Telefone" type="tel" :value="$driver->formattedPhone()" x-mask="(99) 999999999" autocomplete="off" required />
+            </x-drawer.section>
+
+            <x-drawer.section id="license" title="CNH" x-data="{ hasLicense: {{ Js::from((string) old('has_license', $hasLicense)) }} }">
+                <div class="grid grid-cols-[109px_1fr] gap-[21px]">
+                    <x-select name="has_license" label="CNH" :options="['1' => 'Sim', '0' => 'Não']" :value="$hasLicense" :placeholder="false" compact @change="hasLicense = $el.value" />
+                    <x-select name="license_category" label="Categoria" :options="App\Enums\LicenseCategory::options()" :value="$driver->license_category?->value" compact required ::disabled="hasLicense === '0'" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-5">
+                    <x-input name="license_number" label="Número da CNH" :value="$driver->license_number" x-mask="99999999999" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
+                    <x-input name="license_expiry" label="Validade" :value="$driver->license_expires_at?->format('m/y')" x-mask="99/99" placeholder="MM/AA" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
+                </div>
+            </x-drawer.section>
+        </x-drawer.body>
+
+        <x-drawer.footer>
+            <x-button type="submit">{{ $driver->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
+            <x-button variant="outline" :href="$listUrl">Cancelar</x-button>
+        </x-drawer.footer>
+    </form>
+</x-drawer>

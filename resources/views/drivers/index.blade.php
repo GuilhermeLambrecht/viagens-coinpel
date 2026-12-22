@@ -1,0 +1,49 @@
+@php
+    // As ações voltam para a mesma busca, filtro e página.
+    $query = request()->query();
+@endphp
+
+<x-layouts.app title="Motoristas">
+    <x-slot:toolbar>
+        <x-toolbar :action="route('drivers.index')" :add-url="route('drivers.create', $query)" add-label="Adicionar motorista" search-label="Pesquisar motorista">
+            <x-slot:filters>
+                <x-toolbar.filter name="city" label="Cidade" :options="$cities" placeholder="Todas" />
+                <x-toolbar.filter name="state" label="Estado" :options="App\Enums\State::options()" />
+            </x-slot:filters>
+        </x-toolbar>
+    </x-slot:toolbar>
+
+    <h1 class="sr-only">Motoristas</h1>
+
+    <ul class="grid grid-cols-1 gap-5 p-4 lg:grid-cols-2 lg:pt-[19px] lg:pr-8 lg:pl-[22px]">
+        @foreach ($drivers as $driver)
+            <li class="relative flex min-h-[118px] items-center gap-[25px] rounded-field bg-white pl-5 shadow-panel xl:pl-[47px]">
+                <x-avatar :name="$driver->name" text-size="text-3xl" class="size-[77px] shrink-0" />
+
+                <div class="min-w-0 flex-1 pr-14 leading-[19px]">
+                    <p class="truncate font-bold">{{ $driver->name }}</p>
+                    <p class="mt-1.5 truncate text-muted">{{ $driver->email }}</p>
+                </div>
+
+                <div class="absolute top-[19px] right-[21px]">
+                    <x-row-actions>
+                        <x-floating-item :href="route('drivers.edit', ['driver' => $driver] + $query)">
+                            <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
+                            Editar motorista
+                        </x-floating-item>
+                    </x-row-actions>
+                </div>
+            </li>
+        @endforeach
+    </ul>
+
+    @if ($drivers->isEmpty())
+        <p class="p-[30px] text-center text-muted">Nenhum motorista encontrado.</p>
+    @endif
+
+    <x-pagination :paginator="$drivers" />
+
+    @if ($drawerDriver)
+        @include('drivers.form', ['driver' => $drawerDriver])
+    @endif
+</x-layouts.app>
