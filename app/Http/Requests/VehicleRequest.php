@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\Amenity;
+use App\Enums\SeatType;
+use App\Enums\VehicleType;
+use App\Models\Vehicle;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class VehicleRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        // Sem nenhuma comodidade marcada, o navegador não envia o campo.
+        $this->mergeIfMissing(['amenities' => []]);
+
+        if (is_string($this->input('plate'))) {
+            $this->merge(['plate' => Str::upper(str_replace(['-', ' '], '', $this->input('plate')))]);
+        }
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    public function rules(): array
+    {
+        $vehicle = $this->route('vehicle');
+
+        return [
+            'prefix' => ['bail', 'required', 'integer', 'between:1,999999', Rule::unique(Vehicle::class)->ignore($vehicle)],
+            'name' => ['required', 'string', 'max:255'],
+            // Modelo antigo (IVS2622) ou Mercosul (IVS2C22).
+            'plate' => ['bail', 'required', 'string', 'regex:/^[A-Z]{3}\d[A-Z\d]\d{2}$/', Rule::unique(Vehicle::class)->ignore($vehicle)],
+            'model' => ['required', 'string', 'max:255'],
+            'chassis' => ['required', 'string', 'max:255'],
+            'capacity' => ['required', 'integer', 'between:1,100'],
+            'type' => ['required', Rule::enum(VehicleType::class)],
+            'seat_type' => ['required', Rule::enum(SeatType::class)],
+            'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
+            'amenities' => ['array'],
+            'amenities.*' => ['distinct', Rule::enum(Amenity::class)],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['plate.regex' => 'Informe uma placa válida, como IVS-2622 ou IVS2C22.'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'prefix' => 'prefixo',
+            'name' => 'nome de identificação',
+            'plate' => 'placa',
+            'model' => 'modelo',
+            'chassis' => 'chassi',
+            'capacity' => 'capacidade',
+            'type' => 'tipo de ônibus',
+            'seat_type' => 'bancada',
+            'year' => 'ano',
+            'amenities' => 'comodidades',
+            'amenities.*' => 'comodidade',
+        ];
+    }
+}

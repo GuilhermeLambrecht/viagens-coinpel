@@ -9,9 +9,7 @@
 <x-drawer title="Usuário" :close-url="$listUrl">
     <x-slot:header-action>
         @if ($user->exists && auth()->user()->can('delete', $user))
-            <button type="button" aria-label="Deletar usuário" @click="$dispatch('confirm-delete', {{ Js::from(['url' => route('users.destroy', ['user' => $user] + $query), 'name' => $user->name]) }})">
-                <x-icon.trash class="size-[21px]" />
-            </button>
+            <x-drawer.delete :url="route('users.destroy', ['user' => $user] + $query)" :name="$user->name" label="Deletar usuário" />
         @endif
     </x-slot:header-action>
 

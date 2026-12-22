@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserStatus;
+use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    private const PER_PAGE = 10;
+    use PaginatesLists;
 
     public function index(ListUsersRequest $request): View
     {
@@ -79,15 +80,8 @@ class UserController extends Controller
             ->orderByRaw('name COLLATE "pt-BR-x-icu"')
             ->orderBy('id');
 
-        $users = $query->paginate(self::PER_PAGE);
-
-        // Se a página pedida não existe mais, mostra a última.
-        if ($users->currentPage() > $users->lastPage()) {
-            $users = $query->paginate(self::PER_PAGE, page: $users->lastPage());
-        }
-
         return view('users.index', [
-            'users' => $users->withPath(route('users.index'))->withQueryString(),
+            'users' => $this->paginate($query, 'users.index'),
             'drawerUser' => $drawerUser,
         ]);
     }
