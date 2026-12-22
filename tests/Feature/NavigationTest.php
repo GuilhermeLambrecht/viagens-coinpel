@@ -2,11 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class NavigationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->make());
+    }
+
     public function test_home_redirects_to_trips(): void
     {
         $this->get('/')->assertRedirect('/trips');
