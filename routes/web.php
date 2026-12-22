@@ -32,7 +32,7 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
 
         Route::resource('vehicles', VehicleController::class)->except('show');
 
-        Route::resource('drivers', DriverController::class)->except('destroy');
+        Route::resource('drivers', DriverController::class);
         Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
         Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
 

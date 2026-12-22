@@ -5,6 +5,10 @@
 @endphp
 
 <x-drawer title="Motorista" :close-url="route('drivers.index', $query)">
+    <x-slot:header-action>
+        <x-drawer.delete :url="route('drivers.destroy', ['driver' => $driver] + $query)" :name="$driver->name" label="Deletar motorista" />
+    </x-slot:header-action>
+
     <x-drawer.body gap="gap-[27px]">
         <section class="mb-1.5">
             <h3 class="leading-[19px] font-medium">Foto de perfil</h3>

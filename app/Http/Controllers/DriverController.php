@@ -7,6 +7,7 @@ use App\Http\Requests\DriverRequest;
 use App\Http\Requests\ListDriversRequest;
 use App\Models\Driver;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DriverController extends Controller
@@ -45,6 +46,13 @@ class DriverController extends Controller
         $this->save($request, $driver);
 
         return redirect()->route('drivers.index', $request->query())->with('success', 'Motorista atualizado.');
+    }
+
+    public function destroy(Request $request, Driver $driver): RedirectResponse
+    {
+        $driver->delete();
+
+        return redirect()->route('drivers.index', $request->query())->with('success', 'Motorista deletado.');
     }
 
     private function save(DriverRequest $request, Driver $driver): void

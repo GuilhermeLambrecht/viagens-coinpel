@@ -25,7 +25,7 @@ class DriverListTest extends TestCase
         Driver::factory()->create(['name' => 'Carlos Roberto', 'email' => 'carlos.r@example.com']);
 
         $this->get('/drivers')->assertOk()->assertSeeInOrder([
-            'Adicionar motorista', 'Pesquisar motorista', 'Carlos Roberto', 'carlos.r@example.com', 'Editar motorista',
+            'Adicionar motorista', 'Pesquisar motorista', 'Carlos Roberto', 'carlos.r@example.com', 'Editar motorista', 'Deletar motorista',
         ]);
     }
 

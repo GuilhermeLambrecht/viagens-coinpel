@@ -32,6 +32,8 @@
                             <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
                             Editar motorista
                         </x-floating-item>
+
+                        <x-row-actions.delete :url="route('drivers.destroy', ['driver' => $driver] + $query)" :name="$driver->name">Deletar motorista</x-row-actions.delete>
                     </x-row-actions>
                 </div>
             </li>
@@ -47,4 +49,6 @@
     @if ($drawerDriver)
         @include($drawerView, ['driver' => $drawerDriver])
     @endif
+
+    <x-confirm-delete title="Deletar motorista" />
 </x-layouts.app>

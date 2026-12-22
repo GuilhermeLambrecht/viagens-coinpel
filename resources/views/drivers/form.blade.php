@@ -9,6 +9,12 @@
 @endphp
 
 <x-drawer title="Motorista" :close-url="$listUrl">
+    <x-slot:header-action>
+        @if ($driver->exists)
+            <x-drawer.delete :url="route('drivers.destroy', ['driver' => $driver] + $query)" :name="$driver->name" label="Deletar motorista" />
+        @endif
+    </x-slot:header-action>
+
     {{-- O formulário é longo, então os botões rolam junto com os campos. --}}
     <form
         method="POST"
