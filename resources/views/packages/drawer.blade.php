@@ -26,7 +26,7 @@
             <x-select
                 name="trip_id"
                 label="Viagem"
-                :options="$trips->mapWithKeys(fn ($trip) => [$trip->id => $trip->name.' - '.$trip->departure_at->format('d/m/Y')])"
+                :options="$trips->mapWithKeys(fn ($trip) => [$trip->id => $trip->nameWithDate()])"
                 :value="$package->trip_id"
                 :placeholder="$trips->isEmpty() ? 'Nenhuma viagem disponível' : 'Selecione'"
                 required

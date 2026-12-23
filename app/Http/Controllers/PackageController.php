@@ -47,9 +47,15 @@ class PackageController extends Controller
 
     public function destroy(Request $request, Package $package): RedirectResponse
     {
+        $list = redirect()->route('packages.index', $request->query());
+
+        if ($package->contracts()->exists()) {
+            return $list->with('error', "O pacote {$package->name} tem contratos e não pode ser deletado.");
+        }
+
         $package->delete();
 
-        return redirect()->route('packages.index', $request->query())->with('success', 'Pacote deletado.');
+        return $list->with('success', 'Pacote deletado.');
     }
 
     /**

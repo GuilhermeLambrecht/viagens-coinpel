@@ -81,6 +81,14 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<Contract, $this>
+     */
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class);
+    }
+
+    /**
      * Viagens que ainda vão acontecer.
      *
      * @param  Builder<Trip>  $query
@@ -138,6 +146,14 @@ class Trip extends Model
     public function scopeLatestFirst(Builder $query): void
     {
         $query->orderByDesc('departure_at')->orderByDesc('id');
+    }
+
+    /**
+     * Para escolher uma viagem em uma lista, já que o nome pode se repetir.
+     */
+    public function nameWithDate(): string
+    {
+        return "{$this->name} - {$this->departure_at->format('d/m/Y')}";
     }
 
     public function formattedTicketPrice(): ?string

@@ -45,9 +45,15 @@ class ClientController extends Controller
 
     public function destroy(Request $request, Client $client): RedirectResponse
     {
+        $list = redirect()->route('clients.index', $request->query());
+
+        if ($client->contracts()->exists()) {
+            return $list->with('error', "O cliente {$client->name} tem contratos e não pode ser deletado.");
+        }
+
         $client->delete();
 
-        return redirect()->route('clients.index', $request->query())->with('success', 'Cliente deletado.');
+        return $list->with('success', 'Cliente deletado.');
     }
 
     /**

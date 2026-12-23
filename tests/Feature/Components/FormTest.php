@@ -41,6 +41,13 @@ class FormTest extends TestCase
             ->assertDontSee('<option value="tourism" selected>', false);
     }
 
+    public function test_select_can_group_the_options(): void
+    {
+        $this->withViewErrors([])
+            ->blade('<x-select name="purchase" label="Compra" value="5-3" :options="[[\'label\' => \'ChocoFest\', \'options\' => [5 => \'Avulsa\', \'5-3\' => \'Com hotel\']]]" />')
+            ->assertSeeInOrder(['<optgroup label="ChocoFest">', '<option value="5" >Avulsa</option>', '<option value="5-3" selected>Com hotel</option>', '</optgroup>'], false);
+    }
+
     public function test_button_becomes_a_link_when_it_has_an_address(): void
     {
         $this->blade('<x-button href="/users">Voltar</x-button>')->assertSee('<a href="/users"', false);
