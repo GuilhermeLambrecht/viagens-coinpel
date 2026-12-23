@@ -151,6 +151,60 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$old->id}", $this->validData(['driver_id' => Driver::factory()->create()->id]))->assertSessionHasNoErrors();
     }
 
+    public function test_driver_without_a_license_is_rejected(): void
+    {
+        $driver = Driver::factory()->withoutLicense()->create();
+
+        $this->post('/trips', $this->validData(['driver_id' => $driver->id]))
+            ->assertSessionHasErrors(['driver_id' => 'Este motorista não tem CNH cadastrada.']);
+
+        $this->assertDatabaseEmpty('trips');
+    }
+
+    public function test_license_must_be_valid_until_the_arrival_day(): void
+    {
+        $this->travelTo('2027-03-01');
+
+        $overnight = $this->validData(['departure_time' => '22:00', 'arrival_date' => '2027-03-31', 'arrival_time' => '23:30']);
+
+        $this->driver->update(['license_expires_at' => '2027-03-30']);
+        $this->post('/trips', $overnight)
+            ->assertSessionHasErrors(['driver_id' => 'A CNH deste motorista vence em 30/03/2027, antes do fim da viagem.']);
+
+        $this->driver->update(['license_expires_at' => '2027-03-31']);
+        $this->post('/trips', $overnight)->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['2027-03-28', 'vence'], 'no dia do vencimento')]
+    #[TestWith(['2027-03-29', 'venceu'], 'no dia seguinte')]
+    public function test_message_says_whether_the_license_has_already_expired(string $today, string $verb): void
+    {
+        $this->travelTo($today);
+        $this->driver->update(['license_expires_at' => '2027-03-28']);
+
+        $this->post('/trips', $this->validData())
+            ->assertSessionHasErrors(['driver_id' => "A CNH deste motorista {$verb} em 28/03/2027, antes do fim da viagem."]);
+    }
+
+    public function test_busy_driver_without_a_license_shows_the_license_problem(): void
+    {
+        $this->chocoFest(['driver_id' => Driver::factory()->withoutLicense()->create()]);
+
+        $this->post('/trips', $this->validData(['driver_id' => Trip::sole()->driver_id]))
+            ->assertSessionHasErrors(['driver_id' => 'Este motorista não tem CNH cadastrada.']);
+    }
+
+    public function test_old_trip_can_be_completed_or_canceled_after_the_driver_lost_the_license(): void
+    {
+        $trip = $this->chocoFest();
+        $this->driver->update(['license_number' => null, 'license_category' => null, 'license_expires_at' => null]);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'completed']))->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'in_progress']))->assertSessionHasErrors('driver_id');
+    }
+
     public function test_invalid_times_show_only_their_own_error(): void
     {
         $this->chocoFest();

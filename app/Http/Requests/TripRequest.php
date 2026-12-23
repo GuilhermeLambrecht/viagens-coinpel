@@ -75,7 +75,7 @@ class TripRequest extends FormRequest
 
         $problems = [
             'vehicle_id' => fn () => $this->scheduleConflict('vehicle_id', 'Este veículo'),
-            'driver_id' => fn () => $this->scheduleConflict('driver_id', 'Este motorista'),
+            'driver_id' => fn () => $this->licenseProblem() ?? $this->scheduleConflict('driver_id', 'Este motorista'),
         ];
 
         foreach ($problems as $field => $problem) {
@@ -97,6 +97,23 @@ class TripRequest extends FormRequest
             || $trip->{$field} !== $this->integer($field)
             || $trip->departure_at->ne($this->moment('departure'))
             || $trip->arrival_at->ne($this->moment('arrival'));
+    }
+
+    private function licenseProblem(): ?string
+    {
+        $driver = Driver::findOrFail($this->integer('driver_id'));
+
+        if (! $driver->hasLicense()) {
+            return 'Este motorista não tem CNH cadastrada.';
+        }
+
+        if ($driver->licenseIsValidOn($this->moment('arrival'))) {
+            return null;
+        }
+
+        $verb = $driver->licenseIsValidOn(today()) ? 'vence' : 'venceu';
+
+        return "A CNH deste motorista {$verb} em {$driver->license_expires_at->format('d/m/Y')}, antes do fim da viagem.";
     }
 
     private function scheduleConflict(string $field, string $subject): ?string

@@ -6,6 +6,7 @@ use App\Enums\LicenseCategory;
 use App\Enums\State;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
+use Carbon\CarbonInterface;
 use Database\Factories\DriverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +73,14 @@ class Driver extends Model
     public function hasLicense(): bool
     {
         return $this->license_number !== null;
+    }
+
+    /**
+     * A CNH ainda vale no próprio dia do vencimento.
+     */
+    public function licenseIsValidOn(CarbonInterface $date): bool
+    {
+        return $this->hasLicense() && $this->license_expires_at->toDateString() >= $date->toDateString();
     }
 
     /**
