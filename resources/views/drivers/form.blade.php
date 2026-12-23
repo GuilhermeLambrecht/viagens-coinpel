@@ -36,8 +36,12 @@
                 <x-input name="rg" label="RG" :value="$driver->rg" maxlength="20" autocomplete="off" required />
             </x-drawer.section>
 
-            <x-drawer.section id="address" title="Endereço">
-                <x-input name="zip_code" label="CEP" :value="$driver->zip_code" x-mask="99999999" inputmode="numeric" autocomplete="off" required />
+            <x-drawer.section id="address" title="Endereço" x-data="zipCode({{ Js::from(url('zip-codes')) }})">
+                <div class="flex flex-col gap-[13px]">
+                    <x-input name="zip_code" label="CEP" :value="$driver->zip_code" x-mask="99999999" inputmode="numeric" autocomplete="off" required ::aria-invalid="isInvalid" @input="search($el)" />
+                    <p role="status" class="text-sm empty:hidden" :class="isInvalid ? 'text-danger' : 'text-muted'" x-text="message"></p>
+                </div>
+
                 <x-input name="street" label="Logradouro" :value="$driver->street" maxlength="255" autocomplete="off" required />
                 <x-input name="street_number" label="Número" :value="$driver->street_number" maxlength="10" autocomplete="off" required />
 

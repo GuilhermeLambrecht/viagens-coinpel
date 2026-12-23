@@ -15,7 +15,7 @@ class FormTest extends TestCase
             ->blade('<x-input name="name" label="Nome completo" value="Maria" />')
             ->assertSee('Nome completo:')
             ->assertSee('value="Maria"', false)
-            ->assertDontSee('aria-invalid', false);
+            ->assertDontSee('aria-invalid="true"', false);
     }
 
     public function test_input_shows_the_validation_error(): void

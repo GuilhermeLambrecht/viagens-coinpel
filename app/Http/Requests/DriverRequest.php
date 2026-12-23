@@ -11,8 +11,10 @@ use App\Models\Driver;
 use App\Models\Trip;
 use App\Rules\Cpf;
 use App\Rules\Phone;
+use App\Services\ZipCodeLookup;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -44,7 +46,7 @@ class DriverRequest extends FormRequest
             'cpf' => ['bail', 'required', new Cpf, $uniqueDriver()],
             'rg' => ['required', 'string', 'max:20'],
 
-            'zip_code' => ['bail', 'required', 'string', 'digits:8'],
+            'zip_code' => ['bail', 'required', 'string', 'digits:8', $this->zipCodeExists(...)],
             'street' => ['required', 'string', 'max:255'],
             'street_number' => ['required', 'string', 'max:10'],
             'city' => ['required', 'string', 'max:255'],
@@ -68,6 +70,26 @@ class DriverRequest extends FormRequest
     public function after(): array
     {
         return [$this->checkAgeForBus(...), $this->checkScheduledTrips(...)];
+    }
+
+    /**
+     * Só confere um CEP novo. Se o ViaCEP estiver fora do ar, vale o endereço digitado.
+     */
+    private function zipCodeExists(string $attribute, string $value, Closure $fail): void
+    {
+        if ($value === $this->route('driver')?->zip_code) {
+            return;
+        }
+
+        try {
+            $address = (new ZipCodeLookup)->find($value);
+        } catch (HttpClientException) {
+            return;
+        }
+
+        if ($address === null) {
+            $fail('Este CEP não existe.');
+        }
     }
 
     /**
