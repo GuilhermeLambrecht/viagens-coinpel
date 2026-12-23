@@ -128,6 +128,16 @@ class Trip extends Model
     }
 
     /**
+     * Viagens que ainda precisam do veículo e do motorista: as marcadas e as que estão na estrada.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNotArrived(Builder $query): void
+    {
+        $query->notCanceled()->where('arrival_at', '>', now());
+    }
+
+    /**
      * Viagens que ocupam o veículo e o motorista neste período. Uma pode sair no mesmo minuto em que a outra chega.
      *
      * @param  Builder<Trip>  $query

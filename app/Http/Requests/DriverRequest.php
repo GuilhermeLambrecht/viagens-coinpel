@@ -8,6 +8,7 @@ use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Http\Requests\Concerns\RemovesPunctuation;
 use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
+use App\Models\Trip;
 use App\Rules\Cpf;
 use App\Rules\Phone;
 use Closure;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Validator;
 class DriverRequest extends FormRequest
 {
     use LowercasesEmail, RemovesPunctuation, ValidatesPhoto;
+
+    private const LICENSE = ['has_license', 'license_category', 'license_number', 'license_expiry'];
 
     protected function prepareForValidation(): void
     {
@@ -64,7 +67,7 @@ class DriverRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->checkAgeForBus(...)];
+        return [$this->checkAgeForBus(...), $this->checkScheduledTrips(...)];
     }
 
     /**
@@ -84,6 +87,31 @@ class DriverRequest extends FormRequest
     }
 
     /**
+     * A CNH não pode deixar de servir para uma viagem que ainda precisa do motorista.
+     * Só conta o que piora agora: um problema antigo não impede de editar os outros dados.
+     */
+    private function checkScheduledTrips(Validator $validator): void
+    {
+        $current = $this->route('driver');
+
+        if (! $current?->hasLicense() || $validator->errors()->hasAny(self::LICENSE)) {
+            return;
+        }
+
+        $edited = (clone $current)->fill($this->licenseData($validator->valid()));
+        $trips = $current->trips()->notArrived()->with('vehicle')->orderBy('departure_at')->get();
+
+        $affected = $edited->hasLicense() ? [
+            'license_category' => $trips->first(fn (Trip $trip) => $current->canDrive($trip->vehicle) && ! $edited->canDrive($trip->vehicle)),
+            'license_expiry' => $trips->first(fn (Trip $trip) => $current->licenseIsValidOn($trip->arrival_at) && ! $edited->licenseIsValidOn($trip->arrival_at)),
+        ] : ['has_license' => $trips->first()];
+
+        foreach (array_filter($affected) as $field => $trip) {
+            $validator->errors()->add($field, "Este motorista está na viagem {$trip->name}, em {$trip->departure_at->format('d/m/Y')}, e precisa desta CNH.");
+        }
+    }
+
+    /**
      * Uma CNH que venceu depois do cadastro não impede de editar os outros dados do motorista.
      */
     private function licenseIsNotExpired(string $attribute, string $value, Closure $fail): void
@@ -96,7 +124,7 @@ class DriverRequest extends FormRequest
     }
 
     /**
-     * Dados no formato da tabela. Sem CNH, os três campos dela ficam vazios.
+     * Dados no formato da tabela.
      *
      * @return array<string, mixed>
      */
@@ -104,8 +132,18 @@ class DriverRequest extends FormRequest
     {
         $data = $this->validated();
 
+        return [...Arr::except($data, [...self::LICENSE, 'photo']), ...$this->licenseData($data)];
+    }
+
+    /**
+     * Sem CNH, os três campos dela ficam vazios.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function licenseData(array $data): array
+    {
         return [
-            ...Arr::except($data, ['has_license', 'license_expiry', 'photo']),
             'license_number' => $data['license_number'] ?? null,
             'license_category' => $data['license_category'] ?? null,
             'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry']) : null,
