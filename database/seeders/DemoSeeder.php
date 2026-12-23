@@ -1,0 +1,136 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\Amenity;
+use App\Enums\LicenseCategory;
+use App\Enums\SeatType;
+use App\Enums\State;
+use App\Enums\TripRule;
+use App\Enums\TripStatus;
+use App\Enums\VehicleType;
+use App\Models\Driver;
+use App\Models\Trip;
+use App\Models\Vehicle;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Dados fictícios para conhecer o sistema: php artisan db:seed --class=DemoSeeder
+ */
+class DemoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (Vehicle::exists() || Driver::exists() || Trip::exists()) {
+            $this->command->warn('Nada foi criado, porque o sistema já tem cadastros.');
+
+            return;
+        }
+
+        DB::transaction(function () {
+            $this->createVehicles();
+            $this->createDrivers();
+            $this->createTrips();
+        });
+
+        $this->command->info('Veículos, motoristas e viagens de exemplo criados.');
+    }
+
+    private function createVehicles(): void
+    {
+        $this->vehicle(202, 'IVS2622', 'Marcopolo', 'Scania', 46, VehicleType::Coach, SeatType::SemiSleeper, 2021, Amenity::cases());
+        $this->vehicle(203, 'JAB1C34', 'Comil', 'Volvo', 40, VehicleType::Coach, SeatType::Sleeper, 2024, Amenity::cases());
+        $this->vehicle(204, 'ITX4871', 'Busscar', 'Mercedes-Benz', 38, VehicleType::CityBus, SeatType::Standard, 2016, [Amenity::AirConditioning]);
+        $this->vehicle(310, 'IYZ9034', 'Volare', 'Agrale', 28, VehicleType::Minibus, SeatType::Executive, 2019, [Amenity::AirConditioning, Amenity::PowerOutlet]);
+        $this->vehicle(115, 'JCD5E78', 'Sprinter', 'Mercedes-Benz', 15, VehicleType::Van, SeatType::Standard, 2022, [Amenity::Internet, Amenity::AirConditioning]);
+    }
+
+    private function createDrivers(): void
+    {
+        $this->driver('Carlos Vinícius', '1985-04-12', '12548795', '04824710006', 'carlos@example.com', LicenseCategory::D);
+        $this->driver('João Pedro Alves', '1979-09-30', '12548796', '52998224725', 'joao@example.com', LicenseCategory::E);
+        $this->driver('Amanda Ribeiro', '1991-01-25', '12548797', '11144477735', 'amanda@example.com', LicenseCategory::AD);
+        $this->driver('Ricardo Nunes', '1988-07-08', '12548798', '12345678909', 'ricardo@example.com', LicenseCategory::D);
+        $this->driver('Maria Antônia Souza', '1996-11-17', '12548799', '98765432100', 'maria@example.com', null);
+    }
+
+    /**
+     * As datas partem de hoje, para sempre haver viagens passadas, futuras e uma no sino.
+     */
+    private function createTrips(): void
+    {
+        $day = fn (int $days, int $hour, int $minute = 0) => today()->addDays($days)->setTime($hour, $minute);
+        $hour = fn (int $hours) => now()->addHours($hours)->startOfHour();
+
+        $this->trip('Oktoberfest', TripRule::Tourism, 'Pelotas', 'Santa Cruz do Sul', $day(-70, 6, 30), 6, 120, 203, 'Carlos Vinícius', TripStatus::Completed);
+        $this->trip('Prova FURG', TripRule::College, 'Pelotas', 'Rio Grande', $day(-20, 7), 1, 25, 115, 'Amanda Ribeiro', TripStatus::Completed);
+        $this->trip('Serra Gaúcha', TripRule::Tourism, 'Pelotas', 'Bento Gonçalves', $day(-12, 6), 7, 150, 202, 'João Pedro Alves', TripStatus::Completed);
+        $this->trip('Feira do Livro', TripRule::College, 'Pelotas', 'Porto Alegre', $day(-5, 8), 4, 60, 204, 'Ricardo Nunes', TripStatus::Canceled);
+        $this->trip('Compras no Chuí', TripRule::Tourism, 'Pelotas', 'Chuí', $hour(-2), 5, 80, 310, 'João Pedro Alves');
+        $this->trip('Prova FURG', TripRule::College, 'Pelotas', 'Rio Grande', $hour(6), 1, 25, 115, 'Amanda Ribeiro');
+        $this->trip('Congresso UFRGS', TripRule::College, 'Pelotas', 'Porto Alegre', $day(3, 5), 4, 70, 204, 'Ricardo Nunes');
+        $this->trip('ChocoFest', TripRule::Tourism, 'Pelotas', 'Gramado', $day(5, 15), 7, 40, 202, 'Carlos Vinícius');
+        $this->trip('Praia do Cassino', TripRule::Tourism, 'Pelotas', 'Rio Grande', $day(8, 8), 1, 30, 310, 'Amanda Ribeiro');
+        $this->trip('Beto Carrero', TripRule::Tourism, 'Pelotas', 'Balneário Camboriú', $day(14, 20), 12, 250, 203, 'João Pedro Alves');
+        $this->trip('Missões', TripRule::Tourism, 'Pelotas', 'São Miguel das Missões', $day(21, 22), 9, 180.5, 202, 'Ricardo Nunes');
+        $this->trip('Fenadoce', TripRule::Tourism, 'São Lourenço do Sul', 'Pelotas', $day(30, 9), 1, 35, 204, 'Carlos Vinícius', TripStatus::Canceled);
+    }
+
+    /**
+     * @param  list<Amenity>  $amenities
+     */
+    private function vehicle(int $prefix, string $plate, string $model, string $chassis, int $capacity, VehicleType $type, SeatType $seatType, int $year, array $amenities): void
+    {
+        Vehicle::create([
+            'prefix' => $prefix,
+            'name' => "{$model} {$prefix}",
+            'plate' => $plate,
+            'model' => $model,
+            'chassis' => $chassis,
+            'capacity' => $capacity,
+            'type' => $type,
+            'seat_type' => $seatType,
+            'year' => $year,
+            'amenities' => $amenities,
+        ]);
+    }
+
+    private function driver(string $name, string $birthDate, string $registrationNumber, string $cpf, string $email, ?LicenseCategory $license): void
+    {
+        Driver::create([
+            'name' => $name,
+            'birth_date' => $birthDate,
+            'registration_number' => $registrationNumber,
+            'cpf' => $cpf,
+            'rg' => "10{$registrationNumber}",
+            'zip_code' => '96015190',
+            'street' => 'Rua Exemplo',
+            'street_number' => '100',
+            'city' => 'Pelotas',
+            'state' => State::RS,
+            'email' => $email,
+            'phone' => "539{$registrationNumber}",
+            'license_number' => $license ? "000{$registrationNumber}" : null,
+            'license_category' => $license,
+            'license_expires_at' => $license ? now()->addYears(3)->endOfMonth() : null,
+        ]);
+    }
+
+    private function trip(string $name, TripRule $rule, string $origin, string $destination, CarbonInterface $departure, int $hours, float $price, int $vehiclePrefix, string $driverName, TripStatus $status = TripStatus::InProgress): void
+    {
+        Trip::create([
+            'name' => $name,
+            'status' => $status,
+            'rule' => $rule,
+            'origin' => $origin,
+            'destination' => $destination,
+            'departure_at' => $departure,
+            'arrival_at' => $departure->copy()->addHours($hours),
+            'ticket_price' => $price,
+            'vehicle_id' => Vehicle::where('prefix', $vehiclePrefix)->value('id'),
+            'driver_id' => Driver::where('name', $driverName)->value('id'),
+        ]);
+    }
+}
