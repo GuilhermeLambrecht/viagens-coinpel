@@ -4,7 +4,10 @@ namespace Tests\Feature\Vehicles;
 
 use App\Enums\Amenity;
 use App\Enums\SeatType;
+use App\Enums\TripStatus;
 use App\Enums\VehicleType;
+use App\Models\Contract;
+use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -135,6 +138,38 @@ class VehicleFormTest extends TestCase
         $this->assertTrue($vehicle->amenities->isEmpty());
     }
 
+    public function test_capacity_does_not_go_below_what_was_sold(): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 45]);
+        $this->sell(2, $vehicle);
+        $fullest = $this->sell(3, $vehicle);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 2]))
+            ->assertSessionHasErrors(['capacity' => "A viagem {$fullest->nameWithDate()} já tem 3 lugares vendidos."]);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 3]))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith([['status' => TripStatus::Canceled]], 'cancelada')]
+    #[TestWith([['departure_at' => '2026-01-10 08:00', 'arrival_at' => '2026-01-10 14:00']], 'já saiu')]
+    public function test_capacity_only_considers_trips_that_will_still_happen(array $trip): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 45]);
+        $this->sell(3, $vehicle, $trip);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 2]))->assertSessionHasNoErrors();
+    }
+
+    public function test_vehicle_with_too_many_seats_sold_can_still_be_corrected(): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 2]);
+        $this->sell(3, $vehicle);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 2, 'name' => 'Van']))->assertSessionHasNoErrors();
+
+        $this->assertSame('Van', $vehicle->refresh()->name);
+    }
+
     public function test_amenities_cleared_before_an_error_stay_cleared(): void
     {
         $vehicle = Vehicle::factory()->create(['amenities' => [Amenity::Internet]]);
@@ -150,6 +185,16 @@ class VehicleFormTest extends TestCase
         $response = $this->from('/vehicles/create')->followingRedirects()->post('/vehicles', $this->validData(['type' => '']));
 
         $this->assertSame(1, substr_count($response->getContent(), 'O campo tipo de ônibus é obrigatório.'));
+    }
+
+    /**
+     * Cria uma viagem deste veículo com lugares vendidos.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function sell(int $seats, Vehicle $vehicle, array $attributes = []): Trip
+    {
+        return Trip::factory()->for($vehicle)->has(Contract::factory()->count($seats))->create($attributes);
     }
 
     /**

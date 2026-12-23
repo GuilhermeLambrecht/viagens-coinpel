@@ -6,6 +6,7 @@ use App\Enums\Amenity;
 use App\Enums\SeatType;
 use App\Enums\VehicleType;
 use App\Models\Vehicle;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -36,13 +37,31 @@ class VehicleRequest extends FormRequest
             'plate' => ['bail', 'required', 'string', 'regex:/^[A-Z]{3}\d[A-Z\d]\d{2}$/', Rule::unique(Vehicle::class)->ignore($vehicle)],
             'model' => ['required', 'string', 'max:255'],
             'chassis' => ['required', 'string', 'max:255'],
-            'capacity' => ['required', 'integer', 'between:1,100'],
+            'capacity' => ['bail', 'required', 'integer', 'between:1,100', $this->fitsWhoAlreadyBought(...)],
             'type' => ['required', Rule::enum(VehicleType::class)],
             'seat_type' => ['required', Rule::enum(SeatType::class)],
             'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
             'amenities' => ['array'],
             'amenities.*' => ['distinct', Rule::enum(Amenity::class)],
         ];
+    }
+
+    /**
+     * Ao diminuir a capacidade, quem comprou uma viagem que ainda vai sair precisa continuar com lugar.
+     */
+    private function fitsWhoAlreadyBought(string $attribute, mixed $value, Closure $fail): void
+    {
+        $vehicle = $this->route('vehicle');
+
+        if (! $vehicle || $value >= $vehicle->capacity) {
+            return;
+        }
+
+        $fullest = $vehicle->trips()->upcoming()->withCount('soldSeats')->orderByDesc('sold_seats_count')->first();
+
+        if ($fullest?->sold_seats_count > $value) {
+            $fail("A viagem {$fullest->nameWithDate()} já tem {$fullest->sold_seats_count} lugares vendidos.");
+        }
     }
 
     /**
