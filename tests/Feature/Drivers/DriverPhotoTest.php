@@ -5,6 +5,7 @@ namespace Tests\Feature\Drivers;
 use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -43,18 +44,31 @@ class DriverPhotoTest extends TestCase
 
     public function test_photo_can_be_sent_with_the_form(): void
     {
-        $data = [
-            ...$this->driver->only(['name', 'registration_number', 'cpf', 'rg', 'zip_code', 'street', 'street_number', 'city', 'email', 'phone']),
-            'birth_date' => '1990-01-01', 'state' => 'RS', 'has_license' => '0',
-        ];
-
-        $this->put("/drivers/{$this->driver->id}", [...$data, 'photo' => UploadedFile::fake()->image('foto.webp')])->assertSessionHasNoErrors();
+        $this->put("/drivers/{$this->driver->id}", $this->formData(['photo' => UploadedFile::fake()->image('foto.webp')]))->assertSessionHasNoErrors();
         $path = $this->driver->refresh()->photo_path;
         Storage::assertExists($path);
 
         // Salvar sem escolher outra foto mantém a atual.
-        $this->put("/drivers/{$this->driver->id}", $data)->assertSessionHasNoErrors();
+        $this->put("/drivers/{$this->driver->id}", $this->formData())->assertSessionHasNoErrors();
         $this->assertSame($path, $this->driver->refresh()->photo_path);
+    }
+
+    public function test_current_photo_is_kept_when_the_new_one_cannot_be_saved(): void
+    {
+        $this->driver->replacePhoto(UploadedFile::fake()->image('atual.jpg'));
+        $currentPath = $this->driver->photo_path;
+
+        $this->put("/drivers/{$this->driver->id}/photo", ['photo' => $this->photoThatCannotBeSaved()])->assertServerError();
+
+        $this->assertSame($currentPath, $this->driver->refresh()->photo_path);
+        Storage::assertExists($currentPath);
+    }
+
+    public function test_form_saves_nothing_when_the_photo_cannot_be_saved(): void
+    {
+        $this->put("/drivers/{$this->driver->id}", $this->formData(['name' => 'Outro nome', 'photo' => $this->photoThatCannotBeSaved()]))->assertServerError();
+
+        $this->assertNotSame('Outro nome', $this->driver->refresh()->name);
     }
 
     public function test_only_images_up_to_two_megabytes_are_accepted(): void
@@ -90,5 +104,29 @@ class DriverPhotoTest extends TestCase
         $this->driver->delete();
 
         Storage::assertMissing($this->driver->photo_path);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function formData(array $overrides = []): array
+    {
+        return [
+            ...$this->driver->only(['name', 'registration_number', 'cpf', 'rg', 'zip_code', 'street', 'street_number', 'city', 'email', 'phone']),
+            'birth_date' => '1990-01-01', 'state' => 'RS', 'has_license' => '0',
+            ...$overrides,
+        ];
+    }
+
+    /**
+     * Uma pasta com o mesmo nome do arquivo impede a gravação, como faria um disco cheio.
+     */
+    private function photoThatCannotBeSaved(): File
+    {
+        $photo = UploadedFile::fake()->image('nova.jpg');
+        Storage::makeDirectory($photo->hashName('drivers'));
+
+        return $photo;
     }
 }

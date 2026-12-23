@@ -8,6 +8,7 @@ use App\Http\Requests\ListDriversRequest;
 use App\Models\Driver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DriverController extends Controller
@@ -63,11 +64,14 @@ class DriverController extends Controller
 
     private function save(DriverRequest $request, Driver $driver): void
     {
-        $driver->fill($request->driverData())->save();
+        // Se a foto não puder ser gravada, os outros dados também não são salvos.
+        DB::transaction(function () use ($request, $driver) {
+            $driver->fill($request->driverData())->save();
 
-        if ($photo = $request->file('photo')) {
-            $driver->replacePhoto($photo);
-        }
+            if ($photo = $request->file('photo')) {
+                $driver->replacePhoto($photo);
+            }
+        });
     }
 
     /**
