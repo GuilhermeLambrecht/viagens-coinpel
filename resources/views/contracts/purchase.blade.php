@@ -1,10 +1,22 @@
 {{--
-    O que o cliente vai comprar. Cada viagem é um grupo, com a passagem avulsa e os pacotes dela.
+    O que o cliente vai comprar. Cada viagem é um grupo, com a passagem avulsa e os pacotes dela. A lotada aparece, mas não dá para escolher.
     O valor de cada opção é lido no ContractRequest: "5" é a passagem avulsa da viagem 5, e "5-3" é o pacote 3 dela.
 --}}
 @php
+    // Exemplo: "ChocoFest - 28/12/2026 (43 lugares livres)".
+    $names = $trips->mapWithKeys(function ($trip) {
+        $seats = match ($trip->seatsLeft()) {
+            0 => 'lotada',
+            1 => '1 lugar livre',
+            default => "{$trip->seatsLeft()} lugares livres",
+        };
+
+        return [$trip->id => "{$trip->nameWithDate()} ({$seats})"];
+    });
+
     $options = $trips->map(fn ($trip) => [
-        'label' => $trip->nameWithDate(),
+        'label' => $names[$trip->id],
+        'disabled' => $trip->seatsLeft() === 0,
         'options' => $trip->packages
             ->mapWithKeys(fn ($package) => ["{$trip->id}-{$package->id}" => "{$package->name} - {$package->formattedPrice()}"])
             ->prepend("Passagem avulsa - {$trip->formattedTicketPrice()}", $trip->id),
@@ -14,7 +26,7 @@
 {{-- Fechado, o campo não mostra o nome do grupo. Por isso a viagem escolhida aparece embaixo. --}}
 <div x-data="{
     purchase: {{ Js::from((string) old('purchase')) }},
-    trips: {{ Js::from($trips->mapWithKeys(fn ($trip) => [$trip->id => $trip->nameWithDate()])) }},
+    trips: {{ Js::from($names) }},
     get trip() { return this.trips[this.purchase.split('-')[0]] },
 }">
     <x-select
