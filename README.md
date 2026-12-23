@@ -184,6 +184,8 @@ tests/Feature/          Testes por módulo
 
 - **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
 - **Veículo ou motorista com viagem não pode ser deletado,** para não perder o histórico. O sistema avisa o motivo, e o banco também impede.
+- **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
+- **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
