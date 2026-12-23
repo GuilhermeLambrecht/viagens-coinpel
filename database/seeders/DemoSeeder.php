@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Amenity;
+use App\Enums\ContractStatus;
 use App\Enums\LicenseCategory;
 use App\Enums\PackageItem;
 use App\Enums\SeatType;
@@ -11,6 +12,7 @@ use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Enums\VehicleType;
 use App\Models\Client;
+use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Trip;
@@ -38,9 +40,10 @@ class DemoSeeder extends Seeder
             $this->createDrivers();
             $this->createTrips();
             $this->createPackages();
+            $this->createContracts();
         });
 
-        $this->command->info('Clientes, veículos, motoristas, viagens e pacotes de exemplo criados.');
+        $this->command->info('Clientes, veículos, motoristas, viagens, pacotes e contratos de exemplo criados.');
     }
 
     private function createClients(): void
@@ -108,6 +111,17 @@ class DemoSeeder extends Seeder
         $this->package('Beto Carrero completo', 'Beto Carrero', 890, PackageItem::cases());
         $this->package('Missões com guia', 'Missões', 420, [PackageItem::Lodging, PackageItem::Breakfast, PackageItem::Guide]);
         $this->package('Fenadoce com ingresso', 'Fenadoce', 60, [PackageItem::Tickets]);
+    }
+
+    private function createContracts(): void
+    {
+        $this->contract('Ana Paula Martins', 'ChocoFest', ContractStatus::Paid, 'ChocoFest com hotel');
+        $this->contract('Bruno Silveira', 'ChocoFest', ContractStatus::Pending);
+        $this->contract('Thiago Ávila', 'ChocoFest', ContractStatus::Paid, 'ChocoFest com ingresso');
+        $this->contract('Helena Duarte', 'Beto Carrero', ContractStatus::Paid, 'Beto Carrero completo');
+        $this->contract('Marcos Duarte', 'Beto Carrero', ContractStatus::Pending, 'Beto Carrero completo');
+        $this->contract('Thiago Ávila', 'Missões', ContractStatus::Canceled, 'Missões com guia');
+        $this->contract('Rosa Teixeira', 'Fenadoce', ContractStatus::Paid, 'Fenadoce com ingresso');
     }
 
     private function client(string $name, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
@@ -181,6 +195,23 @@ class DemoSeeder extends Seeder
             'trip_id' => Trip::where('name', $tripName)->value('id'),
             'price' => $price,
             'items' => $items,
+        ]);
+    }
+
+    /**
+     * Sem pacote, é uma passagem avulsa.
+     */
+    private function contract(string $clientName, string $tripName, ContractStatus $status, ?string $packageName = null): void
+    {
+        $trip = Trip::where('name', $tripName)->sole();
+        $package = $packageName ? Package::where('name', $packageName)->sole() : null;
+
+        Contract::create([
+            'client_id' => Client::where('name', $clientName)->value('id'),
+            'trip_id' => $trip->id,
+            'package_id' => $package?->id,
+            'price' => $package->price ?? $trip->ticket_price,
+            'status' => $status,
         ]);
     }
 }
