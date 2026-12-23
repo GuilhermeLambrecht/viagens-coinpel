@@ -15,6 +15,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class DriverRequest extends FormRequest
 {
@@ -56,6 +57,30 @@ class DriverRequest extends FormRequest
 
             'photo' => ['nullable', ...$this->photoRules()],
         ];
+    }
+
+    /**
+     * @return list<callable>
+     */
+    public function after(): array
+    {
+        return [$this->checkAgeForBus(...)];
+    }
+
+    /**
+     * O Código de Trânsito só dá as categorias D e E a partir dos 21 anos (artigo 145).
+     */
+    private function checkAgeForBus(Validator $validator): void
+    {
+        $data = $validator->valid();
+
+        if (! isset($data['birth_date'], $data['license_category'])) {
+            return;
+        }
+
+        if (LicenseCategory::from($data['license_category'])->allowsBus() && Carbon::parse($data['birth_date'])->age < 21) {
+            $validator->errors()->add('license_category', 'Para a categoria D ou E, o motorista precisa ter pelo menos 21 anos.');
+        }
     }
 
     /**
