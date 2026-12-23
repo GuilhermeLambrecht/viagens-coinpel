@@ -42,7 +42,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          # A versão mais antiga que o composer.json aceita.
+          php-version: "8.2"
           extensions: pdo_pgsql
           coverage: none
       - run: composer install --no-interaction --no-progress --prefer-dist

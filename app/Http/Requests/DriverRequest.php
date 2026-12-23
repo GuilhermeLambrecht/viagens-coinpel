@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\LicenseCategory;
 use App\Enums\State;
+use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
 use App\Rules\Cpf;
@@ -11,12 +12,11 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class DriverRequest extends FormRequest
 {
-    use ValidatesPhoto;
+    use LowercasesEmail, ValidatesPhoto;
 
     protected function prepareForValidation(): void
     {
@@ -27,9 +27,7 @@ class DriverRequest extends FormRequest
             }
         }
 
-        if (is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
-        }
+        $this->lowercaseEmail();
     }
 
     /**

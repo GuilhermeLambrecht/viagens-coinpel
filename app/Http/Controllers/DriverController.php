@@ -8,6 +8,7 @@ use App\Http\Requests\ListDriversRequest;
 use App\Models\Driver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DriverController extends Controller
@@ -63,11 +64,14 @@ class DriverController extends Controller
 
     private function save(DriverRequest $request, Driver $driver): void
     {
-        $driver->fill($request->driverData())->save();
+        // Se a foto não puder ser gravada, os outros dados também não são salvos.
+        DB::transaction(function () use ($request, $driver) {
+            $driver->fill($request->driverData())->save();
 
-        if ($photo = $request->file('photo')) {
-            $driver->replacePhoto($photo);
-        }
+            if ($photo = $request->file('photo')) {
+                $driver->replacePhoto($photo);
+            }
+        });
     }
 
     /**
@@ -75,18 +79,16 @@ class DriverController extends Controller
      */
     private function list(ListDriversRequest $request, ?Driver $drawerDriver = null, ?string $drawerView = null): View
     {
-        $alphabetically = fn (string $column) => "{$column} COLLATE \"pt-BR-x-icu\"";
-
         $query = Driver::query()
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('city'), fn ($query, $city) => $query->where('city', $city))
             ->when($request->validated('state'), fn ($query, $state) => $query->where('state', $state))
-            ->orderByRaw($alphabetically('name'))
+            ->orderAlphabetically()
             ->orderBy('id');
 
         return view('drivers.index', [
             'drivers' => $this->paginate($query, 'drivers.index'),
-            'cities' => Driver::query()->groupBy('city')->orderByRaw($alphabetically('city'))->pluck('city', 'city')->all(),
+            'cities' => Driver::query()->groupBy('city')->orderAlphabetically('city')->pluck('city', 'city')->all(),
             'drawerDriver' => $drawerDriver,
             'drawerView' => $drawerView,
         ]);

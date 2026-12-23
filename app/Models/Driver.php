@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LicenseCategory;
 use App\Enums\State;
+use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\DriverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
 class Driver extends Model
 {
     /** @use HasFactory<DriverFactory> */
-    use HasFactory, Searchable;
+    use HasFactory, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>

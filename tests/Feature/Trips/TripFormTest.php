@@ -97,6 +97,12 @@ class TripFormTest extends TestCase
         $this->assertDatabaseEmpty('trips');
     }
 
+    public function test_year_typed_with_two_digits_is_rejected(): void
+    {
+        $this->post('/trips', $this->validData(['departure_date' => '0027-03-30']))
+            ->assertSessionHasErrors(['departure_date' => 'Informe uma data a partir do ano 2000.']);
+    }
+
     #[TestWith(['2027-03-30', '15:00'])]
     #[TestWith(['2027-03-30', '14:59'])]
     #[TestWith(['2027-03-29', '23:00'])]

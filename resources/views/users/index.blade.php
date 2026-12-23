@@ -63,7 +63,9 @@
     <x-pagination :paginator="$users" />
 
     @if ($drawerUser)
-        @include('users.drawer', ['user' => $drawerUser])
+        <x-slot:drawer>
+            @include('users.drawer', ['user' => $drawerUser])
+        </x-slot:drawer>
     @endif
 
     <x-confirm-delete title="Deletar usuário" />

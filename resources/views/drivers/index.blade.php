@@ -47,7 +47,9 @@
     <x-pagination :paginator="$drivers" />
 
     @if ($drawerDriver)
-        @include($drawerView, ['driver' => $drawerDriver])
+        <x-slot:drawer>
+            @include($drawerView, ['driver' => $drawerDriver])
+        </x-slot:drawer>
     @endif
 
     <x-confirm-delete title="Deletar motorista" />

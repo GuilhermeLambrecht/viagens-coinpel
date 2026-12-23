@@ -1,9 +1,10 @@
 {{-- Fundo escuro atrás do menu, só no celular. --}}
 <div x-show="menuOpen" x-cloak x-transition.opacity class="fixed inset-0 z-30 bg-black/40 lg:hidden" @click="menuOpen = false"></div>
 
+{{-- No celular, o menu fechado fica invisível para o teclado também não entrar nele. --}}
 <aside
-    class="fixed inset-y-0 left-0 z-30 w-[188px] -translate-x-full overflow-y-auto bg-primary pt-[22px] transition-transform lg:translate-x-0"
-    :class="menuOpen && 'translate-x-0!'"
+    class="invisible fixed inset-y-0 left-0 z-30 w-[188px] -translate-x-full overflow-y-auto bg-primary pt-[22px] transition-[translate,visibility] lg:visible lg:translate-x-0"
+    :class="menuOpen && 'visible! translate-x-0!'"
 >
     <img src="{{ asset('images/coinpel-white.png') }}" alt="COINPEL" width="124" height="82" class="ml-[34px]">
 
