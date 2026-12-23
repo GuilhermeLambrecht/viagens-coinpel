@@ -10,7 +10,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 | **Página da viagem** | **No celular** |
 | ![Página da viagem](docs/screens/08-trips/form.png) | ![Lista, sino e página da viagem no celular](docs/screens/08-trips/mobile.png) |
 
-**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
+**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Banco de dados](#banco-de-dados) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
 
 ## Tecnologias
 
@@ -181,6 +181,116 @@ routes/
 └── api.php             Endereços da API
 tests/Feature/          Testes por módulo
 ```
+
+## Banco de dados
+
+Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato com um cliente.
+
+```mermaid
+erDiagram
+    vehicles ||--o{ trips : "faz"
+    drivers ||--o{ trips : "dirige"
+    trips ||--o{ packages : "tem"
+    trips ||--o{ contracts : "é vendida em"
+    packages |o--o{ contracts : "é vendido em"
+    clients ||--o{ contracts : "compra"
+    users ||--o{ personal_access_tokens : "usa a API com"
+
+    vehicles {
+        bigint id PK
+        integer prefix UK "prefixo"
+        varchar name "nome de identificação"
+        char plate UK "placa"
+        varchar model "modelo"
+        varchar chassis "chassi"
+        smallint capacity "passageiros"
+        varchar type "tipo de ônibus"
+        varchar seat_type "bancada"
+        smallint year "ano"
+        jsonb amenities "comodidades"
+    }
+
+    drivers {
+        bigint id PK
+        varchar name "nome completo"
+        date birth_date "nascimento"
+        varchar registration_number UK "matrícula"
+        char cpf UK
+        varchar rg
+        char zip_code "CEP"
+        varchar street "logradouro"
+        varchar street_number "número"
+        varchar city "cidade"
+        char state "estado"
+        varchar email UK
+        varchar phone "telefone"
+        char license_number UK "CNH, opcional"
+        varchar license_category "categoria, opcional"
+        date license_expires_at "validade, opcional"
+        varchar photo_path "foto, opcional"
+    }
+
+    trips {
+        bigint id PK
+        varchar name "nome da viagem"
+        varchar status "em andamento, concluída ou cancelada"
+        varchar rule "turismo ou faculdade"
+        varchar origin "origem"
+        varchar destination "destino"
+        timestamp departure_at "saída"
+        timestamp arrival_at "chegada"
+        numeric ticket_price "passagem avulsa"
+        bigint vehicle_id FK
+        bigint driver_id FK
+    }
+
+    packages {
+        bigint id PK
+        varchar name "nome"
+        bigint trip_id FK
+        numeric price "valor"
+        jsonb items "itens inclusos"
+    }
+
+    clients {
+        bigint id PK
+        varchar name "nome"
+        char cpf UK
+        varchar phone "telefone"
+        varchar email "opcional"
+        varchar city "cidade"
+        char state "estado"
+    }
+
+    contracts {
+        bigint id PK
+        bigint client_id FK
+        bigint trip_id FK
+        bigint package_id FK "vazio na passagem avulsa"
+        numeric price "valor no dia da venda"
+        varchar status "pendente, pago ou cancelado"
+    }
+
+    users {
+        bigint id PK
+        varchar name "nome"
+        varchar email UK
+        varchar password "só o hash"
+        boolean must_change_password "senha provisória"
+        timestamp blocked_at "bloqueio, opcional"
+    }
+
+    personal_access_tokens {
+        bigint id PK
+        bigint tokenable_id "usuário"
+        varchar token UK "só o hash"
+        timestamp expires_at "vence em 24 horas"
+    }
+```
+
+- **PK** identifica o registro, **FK** aponta para outra tabela, e **UK** não se repete.
+- **O banco também protege os dados:** ele não apaga um registro que outra tabela usa, e um cliente não tem dois contratos ativos na mesma viagem.
+- **Ficaram fora do desenho** as datas de criação e alteração, os campos que só o Laravel usa e as tabelas de apoio dele, como sessões e cache.
 
 ## Decisões
 
