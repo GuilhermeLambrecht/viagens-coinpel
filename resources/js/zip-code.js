@@ -58,7 +58,11 @@ export default (url) => ({
         });
 
         if (document.activeElement === input) {
-            this.field(address.street ? 'street_number' : 'street').focus();
+            const next = this.field(address.street ? 'street_number' : 'street');
+
+            // Com o texto selecionado, digitar troca o número do endereço antigo.
+            next.focus();
+            next.select();
         }
     },
 
