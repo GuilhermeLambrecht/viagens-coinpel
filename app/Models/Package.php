@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PackageItem;
 use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\PackageFactory;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Package extends Model
 {
     /** @use HasFactory<PackageFactory> */
-    use FormatsPrice, HasFactory, OrdersAlphabetically, Searchable;
+    use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -68,6 +69,21 @@ class Package extends Model
     public function formattedPrice(): ?string
     {
         return $this->formatPrice($this->price);
+    }
+
+    public function activityName(): string
+    {
+        return "o pacote {$this->name}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => ['Nome', $this->name],
+            'trip_id' => ['Viagem', $this->trip->nameWithDate()],
+            'price' => ['Valor', $this->formattedPrice()],
+            'items' => ['Itens inclusos', $this->items->map->label()->sort()->join(', ')],
+        ];
     }
 
     /**

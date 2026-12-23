@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\ActivityAction;
 use App\Enums\UserStatus;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\UserFactory;
@@ -17,7 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, OrdersAlphabetically, Searchable;
+    use HasApiTokens, HasFactory, LogsActivity, Notifiable, OrdersAlphabetically, Searchable;
 
     /**
      * The attributes that are mass assignable.
@@ -56,6 +58,10 @@ class User extends Authenticatable
         static::updated(function (User $user) {
             if ($user->wasChanged(['password', 'blocked_at'])) {
                 $user->tokens()->delete();
+            }
+
+            if ($user->wasChanged('blocked_at')) {
+                Activity::logChange($user->isBlocked() ? ActivityAction::Blocked : ActivityAction::Unblocked, $user);
             }
         });
 
@@ -109,6 +115,20 @@ class User extends Authenticatable
             UserStatus::Active => $query->whereNull('blocked_at'),
             UserStatus::Blocked => $query->whereNotNull('blocked_at'),
         };
+    }
+
+    public function activityName(): string
+    {
+        return "o usuário {$this->name}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => ['Nome', $this->name],
+            'email' => ['E-mail'],
+            'password' => ['Senha'],
+        ];
     }
 
     /**

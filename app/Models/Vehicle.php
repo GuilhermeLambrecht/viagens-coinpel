@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Amenity;
 use App\Enums\SeatType;
 use App\Enums\VehicleType;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\Searchable;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
-    use HasFactory, Searchable;
+    use HasFactory, LogsActivity, Searchable;
 
     /**
      * @var list<string>
@@ -66,6 +67,27 @@ class Vehicle extends Model
     public function formattedPlate(): string
     {
         return preg_replace('/^([A-Z]{3})(\d{4})$/', '$1-$2', (string) $this->plate);
+    }
+
+    public function activityName(): string
+    {
+        return "o veículo {$this->prefix}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'prefix' => ['Prefixo', $this->prefix],
+            'name' => ['Nome', $this->name],
+            'plate' => ['Placa', $this->formattedPlate()],
+            'model' => ['Modelo', $this->model],
+            'chassis' => ['Chassi', $this->chassis],
+            'capacity' => ['Capacidade', $this->capacity],
+            'type' => ['Tipo', $this->type->label()],
+            'seat_type' => ['Bancada', $this->seat_type->label()],
+            'year' => ['Ano', $this->year],
+            'amenities' => ['Comodidades', $this->amenities->map->label()->sort()->join(', ')],
+        ];
     }
 
     /**

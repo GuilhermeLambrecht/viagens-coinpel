@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\State;
 use App\Models\Concerns\HasCpfAndPhone;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ClientFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
-    use HasCpfAndPhone, HasFactory, OrdersAlphabetically, Searchable;
+    use HasCpfAndPhone, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -42,6 +43,23 @@ class Client extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class);
+    }
+
+    public function activityName(): string
+    {
+        return "o cliente {$this->name}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => ['Nome', $this->name],
+            'cpf' => ['CPF'],
+            'phone' => ['Telefone'],
+            'email' => ['E-mail'],
+            'city' => ['Cidade'],
+            'state' => ['Estado'],
+        ];
     }
 
     /**

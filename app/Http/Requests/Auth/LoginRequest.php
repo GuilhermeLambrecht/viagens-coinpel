@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\ActivityAction;
 use App\Http\Requests\Concerns\LowercasesEmail;
+use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -43,6 +45,8 @@ class LoginRequest extends FormRequest
         if (! $this->attempt()) {
             RateLimiter::hit($this->throttleKey());
 
+            Activity::logAccess(ActivityAction::LoginFailed, null, "E-mail ou senha incorretos. E-mail digitado: {$this->input('email')}");
+
             $this->fail('auth.failed');
         }
 
@@ -51,10 +55,21 @@ class LoginRequest extends FormRequest
 
     protected function attempt(): bool
     {
-        // O aviso de bloqueio só aparece com a senha certa, para não revelar quais e-mails têm cadastro.
-        $isNotBlocked = fn (User $user) => $user->isBlocked() ? $this->fail('auth.blocked') : true;
+        return Auth::attemptWhen($this->validated(), $this->isNotBlocked(...));
+    }
 
-        return Auth::attemptWhen($this->validated(), $isNotBlocked);
+    /**
+     * O aviso de bloqueio só aparece com a senha certa, para não revelar quais e-mails têm cadastro.
+     */
+    private function isNotBlocked(User $user): bool
+    {
+        if ($user->isBlocked()) {
+            Activity::logAccess(ActivityAction::LoginFailed, $user, 'Usuário bloqueado');
+
+            $this->fail('auth.blocked');
+        }
+
+        return true;
     }
 
     /**

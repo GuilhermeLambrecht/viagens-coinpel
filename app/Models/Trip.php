@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use FormatsPrice, HasFactory, Searchable;
+    use FormatsPrice, HasFactory, LogsActivity, Searchable;
 
     /**
      * @var list<string>
@@ -188,6 +189,27 @@ class Trip extends Model
     public function formattedTicketPrice(): ?string
     {
         return $this->formatPrice($this->ticket_price);
+    }
+
+    public function activityName(): string
+    {
+        return "a viagem {$this->nameWithDate()}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => ['Nome', $this->name],
+            'status' => ['Status', $this->status->label()],
+            'rule' => ['Regra', $this->rule->label()],
+            'origin' => ['Origem', $this->origin],
+            'destination' => ['Destino', $this->destination],
+            'departure_at' => ['Saída', $this->departure_at->format('d/m/Y H:i')],
+            'arrival_at' => ['Chegada', $this->arrival_at->format('d/m/Y H:i')],
+            'ticket_price' => ['Passagem avulsa', $this->formattedTicketPrice()],
+            'vehicle_id' => ['Veículo', $this->vehicle->prefix],
+            'driver_id' => ['Motorista', $this->driver->name],
+        ];
     }
 
     /**

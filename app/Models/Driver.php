@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\LicenseCategory;
 use App\Enums\State;
 use App\Models\Concerns\HasCpfAndPhone;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 class Driver extends Model
 {
     /** @use HasFactory<DriverFactory> */
-    use HasCpfAndPhone, HasFactory, OrdersAlphabetically, Searchable;
+    use HasCpfAndPhone, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -100,7 +101,7 @@ class Driver extends Model
     }
 
     /**
-     * Salva a foto nova e apaga a anterior.
+     * Salva o motorista com a foto nova e apaga a anterior.
      */
     public function replacePhoto(UploadedFile $photo): void
     {
@@ -111,6 +112,33 @@ class Driver extends Model
         if ($previousPath) {
             Storage::delete($previousPath);
         }
+    }
+
+    public function activityName(): string
+    {
+        return "o motorista {$this->name}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => ['Nome', $this->name],
+            'birth_date' => ['Data de nascimento'],
+            'registration_number' => ['Matrícula'],
+            'cpf' => ['CPF'],
+            'rg' => ['RG'],
+            'zip_code' => ['CEP'],
+            'street' => ['Logradouro'],
+            'street_number' => ['Número'],
+            'city' => ['Cidade'],
+            'state' => ['Estado'],
+            'email' => ['E-mail'],
+            'phone' => ['Telefone'],
+            'license_number' => ['Número da CNH'],
+            'license_category' => ['Categoria da CNH'],
+            'license_expires_at' => ['Validade da CNH'],
+            'photo_path' => ['Foto'],
+        ];
     }
 
     /**

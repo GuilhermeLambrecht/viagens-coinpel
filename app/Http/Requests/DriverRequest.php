@@ -168,7 +168,7 @@ class DriverRequest extends FormRequest
         return [
             'license_number' => $data['license_number'] ?? null,
             'license_category' => $data['license_category'] ?? null,
-            'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry']) : null,
+            'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry'])->startOfDay() : null,
         ];
     }
 

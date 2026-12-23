@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContractStatus;
 use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ContractFactory;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Contract extends Model
 {
     /** @use HasFactory<ContractFactory> */
-    use FormatsPrice, HasFactory, OrdersAlphabetically, Searchable;
+    use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -90,6 +91,22 @@ class Contract extends Model
     public function formattedPrice(): ?string
     {
         return $this->formatPrice($this->price);
+    }
+
+    public function activityName(): string
+    {
+        return "o contrato de {$this->description()}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'client_id' => ['Cliente', $this->client->name],
+            'trip_id' => ['Viagem', $this->trip->nameWithDate()],
+            'package_id' => ['Compra', $this->purchaseName()],
+            'price' => ['Valor', $this->formattedPrice()],
+            'status' => ['Situação', $this->status->label()],
+        ];
     }
 
     /**
