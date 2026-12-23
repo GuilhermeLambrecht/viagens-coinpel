@@ -87,9 +87,27 @@ class Trip extends Model
      */
     public function scopeOccupying(Builder $query, CarbonInterface $departure, CarbonInterface $arrival): void
     {
-        $query->whereNot('status', TripStatus::Canceled)
+        $query->notCanceled()
             ->where('departure_at', '<', $arrival)
             ->where('arrival_at', '>', $departure);
+    }
+
+    /**
+     * Viagens que saem neste ano.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeDepartingIn(Builder $query, int $year): void
+    {
+        $query->where('departure_at', '>=', "{$year}-01-01")->where('departure_at', '<', ($year + 1).'-01-01');
+    }
+
+    /**
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNotCanceled(Builder $query): void
+    {
+        $query->whereNot('status', TripStatus::Canceled);
     }
 
     /**

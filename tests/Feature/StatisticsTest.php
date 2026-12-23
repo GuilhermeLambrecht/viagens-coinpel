@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TripStatus;
+use App\Enums\VehicleType;
+use App\Models\Driver;
+use App\Models\Trip;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class StatisticsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Vehicle $vehicle;
+
+    private Driver $driver;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo('2026-12-23 12:00');
+        $this->actingAs(User::factory()->create());
+
+        $this->vehicle = Vehicle::factory()->create(['prefix' => 202, 'type' => VehicleType::Coach]);
+        $this->driver = Driver::factory()->create(['name' => 'Carlos Vinícius']);
+    }
+
+    public function test_cards_show_the_trips_of_the_year_by_status(): void
+    {
+        $this->trip('2026-03-10 08:00', TripStatus::Completed);
+        $this->trip('2026-04-10 08:00', TripStatus::Completed);
+        $this->trip('2026-12-28 08:00');
+        $this->trip('2026-12-29 08:00', TripStatus::Canceled);
+
+        $this->get('/statistics')->assertOk()->assertSeeTextInOrder([
+            'Viagens em 2026', '4',
+            'Concluídas', '2', '50%',
+            'Em andamento', '1', '25%',
+            'Canceladas', '1', '25%',
+            'Viagens por mês',
+        ]);
+    }
+
+    public function test_months_count_the_departures_without_the_canceled_trips(): void
+    {
+        $this->trip('2026-01-01 00:00');
+        $this->trip('2026-10-10 08:00');
+        $this->trip('2026-10-20 08:00');
+        $this->trip('2026-11-20 08:00', TripStatus::Canceled);
+        $this->trip('2026-12-31 23:59');
+
+        $this->get('/statistics')
+            ->assertViewHas('months', fn ($months) => $months->all() === [
+                1 => 1, 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 7 => 0, 8 => 0, 9 => 0, 10 => 2, 11 => 0, 12 => 1,
+            ])
+            ->assertSeeInOrder(['Janeiro: 1', 'Fevereiro: 0', 'Março: 0', 'Outubro: 2', 'Novembro: 0', 'Dezembro: 1']);
+    }
+
+    public function test_highest_month_has_the_highest_bar(): void
+    {
+        $this->trip('2026-09-10 08:00');
+        $this->trip('2026-10-10 08:00');
+        $this->trip('2026-10-20 08:00');
+
+        $this->get('/statistics')->assertSeeInOrder([
+            'Agosto: 0', 'height: 0%', 'Setembro: 1', 'height: 42.5%', 'Outubro: 2', 'height: 85%',
+        ], false);
+    }
+
+    public function test_rankings_go_from_most_to_least_used(): void
+    {
+        $van = Vehicle::factory()->create(['prefix' => 115, 'type' => VehicleType::Van]);
+        $amanda = Driver::factory()->create(['name' => 'Amanda Ribeiro']);
+
+        $this->trip('2026-05-10 08:00');
+        $this->trip('2026-06-10 08:00', vehicle: $van, driver: $amanda);
+        $this->trip('2026-07-10 08:00', vehicle: $van, driver: $amanda);
+
+        $this->get('/statistics')->assertSeeTextInOrder([
+            'Veículos mais usados', '115 - Van', '2 viagens', '202 - Ônibus', '1 viagem',
+            'Motoristas com mais viagens', 'Amanda Ribeiro', '2 viagens', 'Carlos Vinícius', '1 viagem',
+        ]);
+    }
+
+    public function test_rankings_ignore_canceled_trips_and_other_years(): void
+    {
+        $this->trip('2026-05-10 08:00');
+        $this->trip('2026-05-11 08:00', TripStatus::Canceled);
+        $this->trip('2025-05-10 08:00');
+        $this->trip('2026-05-12 08:00', TripStatus::Canceled, Vehicle::factory()->create(), Driver::factory()->create());
+
+        $response = $this->get('/statistics');
+
+        $this->assertSame([202 => 1], $response->viewData('vehicles')->pluck('trips_count', 'prefix')->all());
+        $this->assertSame(['Carlos Vinícius' => 1], $response->viewData('drivers')->pluck('trips_count', 'name')->all());
+    }
+
+    public function test_rankings_show_five_and_break_ties_by_prefix_and_name(): void
+    {
+        foreach ([[7, 'Fábio'], [3, 'Bruno'], [5, 'Daniel'], [4, 'Caio'], [6, 'Eduardo'], [2, 'Alice']] as [$prefix, $name]) {
+            $this->trip('2026-05-10 08:00', vehicle: Vehicle::factory()->create(['prefix' => $prefix]), driver: Driver::factory()->create(['name' => $name]));
+        }
+
+        $response = $this->get('/statistics');
+
+        $this->assertSame([2, 3, 4, 5, 6], $response->viewData('vehicles')->pluck('prefix')->all());
+        $this->assertSame(['Alice', 'Bruno', 'Caio', 'Daniel', 'Eduardo'], $response->viewData('drivers')->pluck('name')->all());
+    }
+
+    public function test_year_filter_changes_the_whole_page(): void
+    {
+        $this->trip('2025-12-31 23:59', TripStatus::Completed);
+        $this->trip('2026-01-01 00:00');
+        $this->trip('2027-02-10 08:00');
+        $this->trip('2027-02-11 08:00');
+
+        $this->get('/statistics?year=2027')->assertOk()
+            ->assertSeeTextInOrder(['Viagens em 2027', '2'])
+            ->assertSeeInOrder(['Janeiro: 0', 'Fevereiro: 2', '202 - Ônibus', '2 viagens', 'Carlos Vinícius', '2 viagens']);
+
+        $this->get('/statistics?year=2025')->assertSeeInOrder(['Viagens em 2025', 'Janeiro: 0', 'Dezembro: 1', '1 viagem']);
+    }
+
+    public function test_filter_lists_the_years_with_trips_and_the_current_one(): void
+    {
+        $this->trip('2024-05-10 08:00');
+        $this->trip('2024-06-10 08:00', TripStatus::Canceled);
+        $this->trip('2027-05-10 08:00');
+
+        $this->get('/statistics')
+            ->assertViewHas('years', [2027, 2026, 2024])
+            ->assertSee('<option value="2026" selected>2026</option>', false);
+    }
+
+    public function test_page_opens_without_any_trip(): void
+    {
+        $this->get('/statistics')->assertOk()
+            ->assertSeeTextInOrder(['Viagens em 2026', '0', 'Dezembro: 0', 'Veículos mais usados', 'Nenhuma viagem.', 'Motoristas com mais viagens', 'Nenhuma viagem.'])
+            ->assertDontSeeText('%');
+    }
+
+    #[TestWith(['year=abc'])]
+    #[TestWith(['year=2020'], 'ano sem viagem')]
+    #[TestWith(['year=99999999999999999999'], 'maior que o inteiro do banco')]
+    #[TestWith(['year[]=2026'])]
+    public function test_invalid_year_goes_back_to_the_current_one(string $query): void
+    {
+        $this->get("/statistics?{$query}")->assertRedirect('/statistics');
+    }
+
+    public function test_number_of_queries_does_not_grow_with_the_records(): void
+    {
+        $count = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get('/statistics')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->trip('2026-05-10 08:00');
+        $before = $count();
+        Trip::factory()->count(4)->create(['departure_at' => '2026-06-10 08:00', 'arrival_at' => '2026-06-10 12:00']);
+
+        $this->assertSame($before, $count());
+    }
+
+    private function trip(string $departure, TripStatus $status = TripStatus::InProgress, ?Vehicle $vehicle = null, ?Driver $driver = null): Trip
+    {
+        return Trip::factory()
+            ->for($vehicle ?? $this->vehicle)
+            ->for($driver ?? $this->driver)
+            ->create(['departure_at' => $departure, 'arrival_at' => Carbon::parse($departure)->addHours(4), 'status' => $status]);
+    }
+}
