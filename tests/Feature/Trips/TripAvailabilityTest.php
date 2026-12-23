@@ -1,0 +1,202 @@
+<?php
+
+namespace Tests\Feature\Trips;
+
+use App\Enums\TripStatus;
+use App\Models\Driver;
+use App\Models\Trip;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class TripAvailabilityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const VEHICLE_IS_BUSY = 'Este veículo já está na viagem ChocoFest, de 30/03/2027 08:00 até 30/03/2027 14:00.';
+
+    private const DRIVER_IS_BUSY = 'Este motorista já está na viagem ChocoFest, de 30/03/2027 08:00 até 30/03/2027 14:00.';
+
+    private Vehicle $vehicle;
+
+    private Driver $driver;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->vehicle = Vehicle::factory()->create();
+        $this->driver = Driver::factory()->create(['license_expires_at' => '2027-12-31']);
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_vehicle_cannot_be_in_two_trips_at_the_same_time(): void
+    {
+        $this->chocoFest(['driver_id' => Driver::factory()]);
+
+        $this->post('/trips', $this->validData())
+            ->assertSessionHasErrors(['vehicle_id' => self::VEHICLE_IS_BUSY])
+            ->assertSessionDoesntHaveErrors('driver_id');
+
+        $this->assertDatabaseCount('trips', 1);
+    }
+
+    public function test_driver_cannot_be_in_two_trips_at_the_same_time(): void
+    {
+        $this->chocoFest(['vehicle_id' => Vehicle::factory()]);
+
+        $this->post('/trips', $this->validData())
+            ->assertSessionHasErrors(['driver_id' => self::DRIVER_IS_BUSY])
+            ->assertSessionDoesntHaveErrors('vehicle_id');
+
+        $this->assertDatabaseCount('trips', 1);
+    }
+
+    public function test_message_appears_on_the_page_and_the_choices_stay(): void
+    {
+        $this->chocoFest();
+
+        $response = $this->from('/trips/create')->followingRedirects()->post('/trips', $this->validData())
+            ->assertSee(self::VEHICLE_IS_BUSY)
+            ->assertSee(self::DRIVER_IS_BUSY)
+            ->assertSee('value="Beto Carrero"', false);
+
+        $this->assertMatchesRegularExpression("/value=\"{$this->vehicle->id}\"\s+selected/", $response->getContent());
+    }
+
+    #[TestWith(['06:00', '08:01'], 'chega um minuto depois da saída da outra')]
+    #[TestWith(['13:59', '16:00'], 'sai um minuto antes da chegada da outra')]
+    #[TestWith(['09:00', '10:00'], 'dentro da outra')]
+    #[TestWith(['06:00', '20:00'], 'em volta da outra')]
+    #[TestWith(['08:00', '14:00'], 'no mesmo horário')]
+    public function test_overlapping_times_are_rejected(string $departure, string $arrival): void
+    {
+        $this->chocoFest();
+
+        $this->post('/trips', $this->validData(['departure_time' => $departure, 'arrival_time' => $arrival]))
+            ->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+    }
+
+    #[TestWith(['06:00', '08:00'], 'chega no minuto da saída da outra')]
+    #[TestWith(['14:00', '16:00'], 'sai no minuto da chegada da outra')]
+    public function test_a_trip_can_start_when_the_other_ends(string $departure, string $arrival): void
+    {
+        $this->chocoFest();
+
+        $this->post('/trips', $this->validData(['departure_time' => $departure, 'arrival_time' => $arrival]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('trips', 2);
+    }
+
+    public function test_other_vehicle_and_driver_can_travel_at_the_same_time(): void
+    {
+        $this->chocoFest(['vehicle_id' => Vehicle::factory(), 'driver_id' => Driver::factory()]);
+
+        $this->post('/trips', $this->validData())->assertSessionHasNoErrors();
+    }
+
+    public function test_only_a_canceled_trip_frees_the_vehicle_and_the_driver(): void
+    {
+        $trip = $this->chocoFest(['status' => TripStatus::Completed]);
+
+        $this->post('/trips', $this->validData())->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+
+        $trip->update(['status' => TripStatus::Canceled]);
+
+        $this->post('/trips', $this->validData())->assertSessionHasNoErrors();
+    }
+
+    public function test_canceled_trip_is_saved_at_a_busy_time_but_cannot_be_reopened(): void
+    {
+        $this->chocoFest();
+
+        $this->post('/trips', $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
+
+        $canceled = Trip::firstWhere('status', TripStatus::Canceled);
+
+        $this->put("/trips/{$canceled->id}", $this->validData(['status' => 'in_progress']))
+            ->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+
+        $this->assertSame(TripStatus::Canceled, $canceled->refresh()->status);
+    }
+
+    public function test_trip_does_not_conflict_with_itself(): void
+    {
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_time' => '09:00', 'arrival_time' => '15:00']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('09:00', $trip->refresh()->departure_at->format('H:i'));
+    }
+
+    public function test_old_conflict_does_not_block_other_changes(): void
+    {
+        $this->chocoFest();
+        $old = $this->chocoFest(['name' => 'Beto Carrero']);
+
+        $this->put("/trips/{$old->id}", $this->validData(['name' => 'Praia', 'status' => 'completed']))->assertSessionHasNoErrors();
+
+        $this->assertSame('Praia', $old->refresh()->name);
+        $this->assertSame(TripStatus::Completed, $old->status);
+
+        // Com o horário mudado, os dois são conferidos de novo.
+        $this->put("/trips/{$old->id}", $this->validData(['arrival_time' => '15:00']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+
+        // Com só o motorista trocado, o veículo não é conferido.
+        $this->put("/trips/{$old->id}", $this->validData(['driver_id' => Driver::factory()->create()->id]))->assertSessionHasNoErrors();
+    }
+
+    public function test_invalid_times_show_only_their_own_error(): void
+    {
+        $this->chocoFest();
+
+        $this->post('/trips', $this->validData(['arrival_time' => '07:00']))
+            ->assertSessionHasErrors('arrival_time')
+            ->assertSessionDoesntHaveErrors(['vehicle_id', 'driver_id']);
+    }
+
+    /**
+     * Viagem de 30/03/2027, das 08:00 às 14:00, com o veículo e o motorista do teste.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function chocoFest(array $overrides = []): Trip
+    {
+        return Trip::factory()->create([
+            'name' => 'ChocoFest',
+            'departure_at' => '2027-03-30 08:00',
+            'arrival_at' => '2027-03-30 14:00',
+            'vehicle_id' => $this->vehicle->id,
+            'driver_id' => $this->driver->id,
+            ...$overrides,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function validData(array $overrides = []): array
+    {
+        return [
+            'status' => 'in_progress',
+            'name' => 'Beto Carrero',
+            'rule' => 'tourism',
+            'departure_date' => '2027-03-30',
+            'departure_time' => '08:00',
+            'origin' => 'Pelotas',
+            'destination' => 'Balneário Camboriú',
+            'ticket_price' => 'R$ 250,00',
+            'arrival_date' => '2027-03-30',
+            'arrival_time' => '14:00',
+            'vehicle_id' => $this->vehicle->id,
+            'driver_id' => $this->driver->id,
+            ...$overrides,
+        ];
+    }
+}

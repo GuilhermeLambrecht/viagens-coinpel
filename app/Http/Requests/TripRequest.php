@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Driver;
+use App\Models\Trip;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Validator;
 
 class TripRequest extends FormRequest
 {
+    private const SCHEDULE = ['departure_date', 'departure_time', 'arrival_date', 'arrival_time'];
+
     protected function prepareForValidation(): void
     {
         $price = $this->input('ticket_price');
@@ -51,15 +54,63 @@ class TripRequest extends FormRequest
      */
     public function after(): array
     {
-        return [
-            function (Validator $validator) {
-                $schedule = ['departure_date', 'departure_time', 'arrival_date', 'arrival_time'];
+        return [$this->checkSchedule(...), $this->checkAvailability(...)];
+    }
 
-                if (! $validator->errors()->hasAny($schedule) && $this->moment('arrival')->lte($this->moment('departure'))) {
-                    $validator->errors()->add('arrival_time', 'A chegada deve ser depois da saída.');
-                }
-            },
+    private function checkSchedule(Validator $validator): void
+    {
+        if (! $validator->errors()->hasAny(self::SCHEDULE) && $this->moment('arrival')->lte($this->moment('departure'))) {
+            $validator->errors()->add('arrival_time', 'A chegada deve ser depois da saída.');
+        }
+    }
+
+    /**
+     * Uma viagem cancelada não ocupa ninguém, então pode ser salva sem esta conferência.
+     */
+    private function checkAvailability(Validator $validator): void
+    {
+        if ($validator->errors()->hasAny(['status', ...self::SCHEDULE]) || $this->input('status') === TripStatus::Canceled->value) {
+            return;
+        }
+
+        $problems = [
+            'vehicle_id' => fn () => $this->scheduleConflict('vehicle_id', 'Este veículo'),
+            'driver_id' => fn () => $this->scheduleConflict('driver_id', 'Este motorista'),
         ];
+
+        foreach ($problems as $field => $problem) {
+            if (! $validator->errors()->has($field) && $this->needsCheck($field) && $message = $problem()) {
+                $validator->errors()->add($field, $message);
+            }
+        }
+    }
+
+    /**
+     * Com o mesmo horário e a mesma escolha, uma viagem antiga pode ser concluída ou corrigida sem nova conferência.
+     */
+    private function needsCheck(string $field): bool
+    {
+        $trip = $this->route('trip');
+
+        return ! $trip
+            || $trip->status === TripStatus::Canceled
+            || $trip->{$field} !== $this->integer($field)
+            || $trip->departure_at->ne($this->moment('departure'))
+            || $trip->arrival_at->ne($this->moment('arrival'));
+    }
+
+    private function scheduleConflict(string $field, string $subject): ?string
+    {
+        $other = Trip::query()
+            ->occupying($this->moment('departure'), $this->moment('arrival'))
+            ->where($field, $this->integer($field))
+            ->when($this->route('trip'), fn ($query, $trip) => $query->whereKeyNot($trip->id))
+            ->orderBy('departure_at')
+            ->first();
+
+        return $other
+            ? "{$subject} já está na viagem {$other->name}, de {$other->departure_at->format('d/m/Y H:i')} até {$other->arrival_at->format('d/m/Y H:i')}."
+            : null;
     }
 
     /**
@@ -70,7 +121,7 @@ class TripRequest extends FormRequest
     public function tripData(): array
     {
         return [
-            ...Arr::except($this->validated(), ['departure_date', 'departure_time', 'arrival_date', 'arrival_time']),
+            ...Arr::except($this->validated(), self::SCHEDULE),
             'departure_at' => $this->moment('departure'),
             'arrival_at' => $this->moment('arrival'),
         ];
