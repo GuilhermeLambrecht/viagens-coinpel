@@ -18,6 +18,11 @@
             Usuários
         </x-floating-item>
 
+        <x-floating-item :href="route('activities.index')">
+            <x-slot:icon><x-icon.history class="size-[23px]" /></x-slot:icon>
+            Atividades
+        </x-floating-item>
+
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <x-floating-item type="submit">
