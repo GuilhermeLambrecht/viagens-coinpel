@@ -31,11 +31,12 @@
     },
     "scripts": {
         "setup": [
+            "Composer\\Config::disableProcessTimeout",
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
-            "@php artisan migrate --force",
-            "npm install",
+            "@php artisan migrate --seed --force",
+            "npm ci",
             "npm run build"
         ],
         "dev": [
