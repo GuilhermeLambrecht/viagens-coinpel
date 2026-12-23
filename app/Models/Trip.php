@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Concerns\Searchable;
+use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -77,6 +78,18 @@ class Trip extends Model
     public function scopeLeavingSoon(Builder $query): void
     {
         $query->where('status', TripStatus::InProgress)->whereBetween('departure_at', [now(), now()->addDay()]);
+    }
+
+    /**
+     * Viagens que ocupam o veículo e o motorista neste período. Uma pode sair no mesmo minuto em que a outra chega.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeOccupying(Builder $query, CarbonInterface $departure, CarbonInterface $arrival): void
+    {
+        $query->whereNot('status', TripStatus::Canceled)
+            ->where('departure_at', '<', $arrival)
+            ->where('arrival_at', '>', $departure);
     }
 
     /**
