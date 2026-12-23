@@ -119,8 +119,8 @@ class ContractFormTest extends TestCase
 
         $this->get('/contracts/create')->assertSeeInOrder([
             'Ana Paula Martins - 111.222.333-96',
-            'label="Natal Luz - 24/12/2026"', 'Passagem avulsa - R$ 55,00',
-            'label="ChocoFest - 28/12/2026"', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
+            'label="Natal Luz - 24/12/2026 (', 'Passagem avulsa - R$ 55,00',
+            'label="ChocoFest - 28/12/2026 (', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
         ], false);
     }
 

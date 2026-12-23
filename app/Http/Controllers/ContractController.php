@@ -26,7 +26,8 @@ class ContractController extends Controller
         return $this->list($request, new Contract)->with([
             'clients' => Client::query()->orderAlphabetically()->orderBy('id')->get(),
             'trips' => Trip::upcoming()
-                ->with(['packages' => fn ($query) => $query->orderAlphabetically()->orderBy('id')])
+                ->with(['vehicle', 'packages' => fn ($query) => $query->orderAlphabetically()->orderBy('id')])
+                ->withCount('soldSeats')
                 ->orderBy('departure_at')
                 ->orderBy('id')
                 ->get(),

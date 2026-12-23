@@ -192,6 +192,7 @@ tests/Feature/          Testes por módulo
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Feita a venda, só muda a situação: pendente, pago ou cancelado. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.

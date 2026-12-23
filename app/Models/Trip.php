@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ContractStatus;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Concerns\FormatsPrice;
@@ -86,6 +87,24 @@ class Trip extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class);
+    }
+
+    /**
+     * Os contratos que ocupam um lugar no veículo. Cada um vale por uma pessoa, e o cancelado libera o lugar.
+     *
+     * @return HasMany<Contract, $this>
+     */
+    public function soldSeats(): HasMany
+    {
+        return $this->contracts()->whereNot('status', ContractStatus::Canceled);
+    }
+
+    /**
+     * Em uma lista de viagens, usar withCount('soldSeats') para contar todas de uma vez.
+     */
+    public function seatsLeft(): int
+    {
+        return max(0, $this->vehicle->capacity - ($this->sold_seats_count ?? $this->soldSeats()->count()));
     }
 
     /**

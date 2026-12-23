@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Trips;
 
+use App\Enums\ContractStatus;
 use App\Enums\TripStatus;
+use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
@@ -203,6 +205,31 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
 
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'in_progress']))->assertSessionHasErrors('driver_id');
+    }
+
+    public function test_everyone_who_already_bought_must_fit_in_the_new_vehicle(): void
+    {
+        $trip = $this->chocoFest();
+        Contract::factory()->count(3)->for($trip)->create();
+        Contract::factory()->for($trip)->create(['status' => ContractStatus::Canceled]);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 2])->id]))
+            ->assertSessionHasErrors(['vehicle_id' => 'Este veículo tem menos lugares do que os 3 já vendidos nesta viagem.']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 3])->id]))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_canceled_trip_is_reopened_only_if_everyone_fits_in_the_vehicle(): void
+    {
+        $trip = $this->chocoFest(['status' => TripStatus::Canceled]);
+        Contract::factory()->count(3)->for($trip)->create();
+
+        $this->vehicle->update(['capacity' => 2]);
+        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasErrors('vehicle_id');
+
+        $this->vehicle->update(['capacity' => 3]);
+        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasNoErrors();
     }
 
     public function test_invalid_times_show_only_their_own_error(): void

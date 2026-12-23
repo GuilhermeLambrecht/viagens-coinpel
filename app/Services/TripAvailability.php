@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TripStatus;
 use App\Models\Driver;
 use App\Models\Trip;
+use App\Models\Vehicle;
 use Carbon\CarbonInterface;
 
 /**
@@ -22,7 +23,7 @@ class TripAvailability
     ) {}
 
     /**
-     * O motivo para o veículo não poder ser escolhido, ou null se ele está livre.
+     * O motivo para o veículo não poder ser escolhido, ou null se ele está livre e tem lugar para quem já comprou.
      */
     public function vehicleProblem(int $vehicleId): ?string
     {
@@ -30,7 +31,8 @@ class TripAvailability
             return null;
         }
 
-        return $this->scheduleConflict('vehicle_id', $vehicleId, 'Este veículo');
+        return $this->seatsProblem(Vehicle::findOrFail($vehicleId))
+            ?? $this->scheduleConflict('vehicle_id', $vehicleId, 'Este veículo');
     }
 
     /**
@@ -56,6 +58,13 @@ class TripAvailability
             && $this->trip->{$field} === $id
             && $this->trip->departure_at->eq($this->departure)
             && $this->trip->arrival_at->eq($this->arrival);
+    }
+
+    private function seatsProblem(Vehicle $vehicle): ?string
+    {
+        $sold = $this->trip?->soldSeats()->count() ?? 0;
+
+        return $sold > $vehicle->capacity ? "Este veículo tem menos lugares do que os {$sold} já vendidos nesta viagem." : null;
     }
 
     private function licenseProblem(Driver $driver): ?string

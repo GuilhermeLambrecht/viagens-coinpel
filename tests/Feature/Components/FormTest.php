@@ -45,7 +45,14 @@ class FormTest extends TestCase
     {
         $this->withViewErrors([])
             ->blade('<x-select name="purchase" label="Compra" value="5-3" :options="[[\'label\' => \'ChocoFest\', \'options\' => [5 => \'Avulsa\', \'5-3\' => \'Com hotel\']]]" />')
-            ->assertSeeInOrder(['<optgroup label="ChocoFest">', '<option value="5" >Avulsa</option>', '<option value="5-3" selected>Com hotel</option>', '</optgroup>'], false);
+            ->assertSeeInOrder(['<optgroup label="ChocoFest" >', '<option value="5" >Avulsa</option>', '<option value="5-3" selected>Com hotel</option>', '</optgroup>'], false);
+    }
+
+    public function test_select_can_disable_a_group(): void
+    {
+        $this->withViewErrors([])
+            ->blade('<x-select name="purchase" label="Compra" :options="[[\'label\' => \'ChocoFest\', \'disabled\' => true, \'options\' => [5 => \'Avulsa\']]]" />')
+            ->assertSee('<optgroup label="ChocoFest" disabled>', false);
     }
 
     public function test_button_becomes_a_link_when_it_has_an_address(): void

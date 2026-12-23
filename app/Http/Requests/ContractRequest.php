@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Enums\ContractStatus;
 use App\Models\Client;
-use App\Models\Contract;
 use App\Models\Package;
 use App\Models\Trip;
 use Closure;
@@ -57,29 +56,29 @@ class ContractRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->checkOtherContract(...)];
+        return [$this->checkSeat(...)];
     }
 
     /**
-     * Cada contrato vale por uma pessoa, então o cliente não compra a mesma viagem duas vezes. Os cancelados não contam.
+     * Cada contrato vale por uma pessoa: o cliente não compra a mesma viagem duas vezes, e não se vende mais do que os lugares do veículo.
      */
-    private function checkOtherContract(Validator $validator): void
+    private function checkSeat(Validator $validator): void
     {
-        if ($validator->errors()->isNotEmpty() || $this->input('status') === ContractStatus::Canceled->value) {
+        $contract = $this->route('contract');
+        $alreadyHasSeat = $contract && $contract->status !== ContractStatus::Canceled;
+        $willBeCanceled = $this->input('status') === ContractStatus::Canceled->value;
+
+        if ($validator->errors()->isNotEmpty() || $alreadyHasSeat || $willBeCanceled) {
             return;
         }
 
-        $contract = $this->route('contract');
+        $trip = $contract->trip ?? $this->trip;
+        $clientId = $contract->client_id ?? $this->integer('client_id');
 
-        $hasOther = Contract::query()
-            ->where('client_id', $contract->client_id ?? $this->integer('client_id'))
-            ->where('trip_id', $contract->trip_id ?? $this->trip->id)
-            ->whereNot('status', ContractStatus::Canceled)
-            ->when($contract, fn ($query) => $query->whereKeyNot($contract->id))
-            ->exists();
-
-        if ($hasOther) {
+        if ($trip->soldSeats()->where('client_id', $clientId)->exists()) {
             $validator->errors()->add($contract ? 'status' : 'client_id', 'Este cliente já tem outro contrato nesta viagem.');
+        } elseif ($trip->seatsLeft() === 0) {
+            $validator->errors()->add($contract ? 'status' : 'purchase', "A viagem {$trip->name} não tem mais lugares.");
         }
     }
 
