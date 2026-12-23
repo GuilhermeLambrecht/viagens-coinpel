@@ -78,4 +78,15 @@ class NavigationTest extends TestCase
     {
         $this->get($path)->assertNotFound();
     }
+
+    #[TestWith(['/users'])]
+    #[TestWith(['/vehicles'])]
+    #[TestWith(['/drivers'])]
+    public function test_keyboard_does_not_reach_the_page_behind_an_open_drawer(string $path): void
+    {
+        $this->get($path)->assertDontSee(' inert ', false);
+
+        // A página de trás termina no </main>, e a gaveta fica fora dela.
+        $this->get("{$path}/create")->assertSeeInOrder([' inert ', 'aria-label="Menu principal"', '</main>', 'role="dialog"'], false);
+    }
 }
