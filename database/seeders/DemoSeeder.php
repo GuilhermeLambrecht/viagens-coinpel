@@ -9,6 +9,7 @@ use App\Enums\State;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Enums\VehicleType;
+use App\Models\Client;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
@@ -23,19 +24,30 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        if (Vehicle::exists() || Driver::exists() || Trip::exists()) {
+        if (Client::exists() || Vehicle::exists() || Driver::exists() || Trip::exists()) {
             $this->command->warn('Nada foi criado, porque o sistema já tem cadastros.');
 
             return;
         }
 
         DB::transaction(function () {
+            $this->createClients();
             $this->createVehicles();
             $this->createDrivers();
             $this->createTrips();
         });
 
-        $this->command->info('Veículos, motoristas e viagens de exemplo criados.');
+        $this->command->info('Clientes, veículos, motoristas e viagens de exemplo criados.');
+    }
+
+    private function createClients(): void
+    {
+        $this->client('Ana Paula Martins', '11122233396', '53999990001', 'ana.martins@example.com', 'Pelotas');
+        $this->client('Bruno Silveira', '22233344405', '53999990002', 'bruno@example.com', 'Rio Grande');
+        $this->client('Helena Duarte', '33344455508', '53999990003', 'familia.duarte@example.com', 'Pelotas');
+        $this->client('Marcos Duarte', '44455566619', '53999990004', 'familia.duarte@example.com', 'Pelotas');
+        $this->client('Rosa Teixeira', '55566677720', '5332250005', null, 'Canguçu');
+        $this->client('Thiago Ávila', '66677788830', '48999990006', 'thiago@example.com', 'Florianópolis', State::SC);
     }
 
     private function createVehicles(): void
@@ -84,6 +96,11 @@ class DemoSeeder extends Seeder
         $this->trip('Estação do Taim', TripRule::College, 'Pelotas', 'Rio Grande', $day(-165, 8), 2, 30, 115, 'Amanda Ribeiro', TripStatus::Completed);
         $this->trip('Centro de Jaguarão', TripRule::Tourism, 'Pelotas', 'Jaguarão', $day(-200, 8), 3, 45, 202, 'Carlos Vinícius', TripStatus::Completed);
         $this->trip('Praia de Torres', TripRule::Tourism, 'Pelotas', 'Torres', $day(-290, 7), 7, 110, 203, 'João Pedro Alves', TripStatus::Completed);
+    }
+
+    private function client(string $name, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
+    {
+        Client::create(['name' => $name, 'cpf' => $cpf, 'phone' => $phone, 'email' => $email, 'city' => $city, 'state' => $state]);
     }
 
     /**
