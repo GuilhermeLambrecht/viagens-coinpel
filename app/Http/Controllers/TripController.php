@@ -54,9 +54,15 @@ class TripController extends Controller
 
     public function destroy(Request $request, Trip $trip): RedirectResponse
     {
+        $list = redirect()->route('trips.index', $request->query());
+
+        if ($trip->packages()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem pacotes cadastrados e não pode ser deletada.");
+        }
+
         $trip->delete();
 
-        return redirect()->route('trips.index', $request->query())->with('success', 'Viagem deletada.');
+        return $list->with('success', 'Viagem deletada.');
     }
 
     private function form(Trip $trip): View

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Trip extends Model
 {
@@ -72,13 +73,31 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<Package, $this>
+     */
+    public function packages(): HasMany
+    {
+        return $this->hasMany(Package::class);
+    }
+
+    /**
+     * Viagens que ainda vão acontecer.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeUpcoming(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->where('departure_at', '>=', now());
+    }
+
+    /**
      * Viagens que ainda vão acontecer e saem nas próximas 24 horas.
      *
      * @param  Builder<Trip>  $query
      */
     public function scopeLeavingSoon(Builder $query): void
     {
-        $query->where('status', TripStatus::InProgress)->whereBetween('departure_at', [now(), now()->addDay()]);
+        $query->upcoming()->where('departure_at', '<=', now()->addDay());
     }
 
     /**

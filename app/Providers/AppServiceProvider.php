@@ -10,6 +10,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Só números que cabem em um id do banco. Sem isso, /trips/abc/edit daria erro 500, e não página não encontrada.
-        Route::patterns(array_fill_keys(['client', 'driver', 'trip', 'user', 'vehicle'], '[0-9]{1,18}'));
+        Route::patterns(array_fill_keys(['client', 'driver', 'package', 'trip', 'user', 'vehicle'], '[0-9]{1,18}'));
     }
 }

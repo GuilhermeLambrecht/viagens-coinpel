@@ -4,6 +4,7 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\TripStatus;
 use App\Models\Driver;
+use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -40,6 +41,22 @@ class DeleteTripTest extends TestCase
         $this->assertModelMissing($trip);
         $this->assertModelExists($trip->vehicle);
         $this->assertModelExists($trip->driver);
+    }
+
+    public function test_trip_with_packages_is_only_deleted_after_them(): void
+    {
+        $trip = Trip::factory()->has(Package::factory())->create(['name' => 'ChocoFest']);
+
+        $this->followingRedirects()->delete("/trips/{$trip->id}")
+            ->assertSee('A viagem ChocoFest tem pacotes cadastrados e não pode ser deletada.')
+            ->assertDontSee('Viagem deletada.');
+
+        $this->assertModelExists($trip);
+
+        $trip->packages()->delete();
+
+        $this->delete("/trips/{$trip->id}")->assertSessionHas('success', 'Viagem deletada.');
+        $this->assertModelMissing($trip);
     }
 
     #[TestWith([TripStatus::InProgress])]

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
+use App\Http\Controllers\PackageController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
@@ -41,12 +42,13 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
 
         Route::resource('trips', TripController::class)->except('show');
 
+        Route::resource('packages', PackageController::class)->except('show');
+
         Route::resource('clients', ClientController::class)->except('show');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
 
         // Telas ainda não criadas. O PR de cada módulo troca a sua linha pela rota definitiva.
         Route::view('contracts', 'coming-soon', ['title' => 'Contratos'])->name('contracts.index');
-        Route::view('packages', 'coming-soon', ['title' => 'Pacotes'])->name('packages.index');
     });
 });
