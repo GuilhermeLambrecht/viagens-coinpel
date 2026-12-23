@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Amenity;
 use App\Enums\LicenseCategory;
+use App\Enums\PackageItem;
 use App\Enums\SeatType;
 use App\Enums\State;
 use App\Enums\TripRule;
@@ -11,6 +12,7 @@ use App\Enums\TripStatus;
 use App\Enums\VehicleType;
 use App\Models\Client;
 use App\Models\Driver;
+use App\Models\Package;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
@@ -35,9 +37,10 @@ class DemoSeeder extends Seeder
             $this->createVehicles();
             $this->createDrivers();
             $this->createTrips();
+            $this->createPackages();
         });
 
-        $this->command->info('Clientes, veículos, motoristas e viagens de exemplo criados.');
+        $this->command->info('Clientes, veículos, motoristas, viagens e pacotes de exemplo criados.');
     }
 
     private function createClients(): void
@@ -98,6 +101,15 @@ class DemoSeeder extends Seeder
         $this->trip('Praia de Torres', TripRule::Tourism, 'Pelotas', 'Torres', $day(-290, 7), 7, 110, 203, 'João Pedro Alves', TripStatus::Completed);
     }
 
+    private function createPackages(): void
+    {
+        $this->package('ChocoFest com hotel', 'ChocoFest', 390, [PackageItem::Lodging, PackageItem::Tickets]);
+        $this->package('ChocoFest com ingresso', 'ChocoFest', 95, [PackageItem::Tickets]);
+        $this->package('Beto Carrero completo', 'Beto Carrero', 890, PackageItem::cases());
+        $this->package('Missões com guia', 'Missões', 420, [PackageItem::Lodging, PackageItem::Breakfast, PackageItem::Guide]);
+        $this->package('Fenadoce com ingresso', 'Fenadoce', 60, [PackageItem::Tickets]);
+    }
+
     private function client(string $name, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
     {
         Client::create(['name' => $name, 'cpf' => $cpf, 'phone' => $phone, 'email' => $email, 'city' => $city, 'state' => $state]);
@@ -156,6 +168,19 @@ class DemoSeeder extends Seeder
             'ticket_price' => $price,
             'vehicle_id' => Vehicle::where('prefix', $vehiclePrefix)->value('id'),
             'driver_id' => Driver::where('name', $driverName)->value('id'),
+        ]);
+    }
+
+    /**
+     * @param  list<PackageItem>  $items
+     */
+    private function package(string $name, string $tripName, float $price, array $items): void
+    {
+        Package::create([
+            'name' => $name,
+            'trip_id' => Trip::where('name', $tripName)->value('id'),
+            'price' => $price,
+            'items' => $items,
         ]);
     }
 }

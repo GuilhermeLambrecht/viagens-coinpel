@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
@@ -11,11 +12,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use HasFactory, Searchable;
+    use FormatsPrice, HasFactory, Searchable;
 
     /**
      * @var list<string>
@@ -71,13 +73,31 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<Package, $this>
+     */
+    public function packages(): HasMany
+    {
+        return $this->hasMany(Package::class);
+    }
+
+    /**
+     * Viagens que ainda vão acontecer.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeUpcoming(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->where('departure_at', '>=', now());
+    }
+
+    /**
      * Viagens que ainda vão acontecer e saem nas próximas 24 horas.
      *
      * @param  Builder<Trip>  $query
      */
     public function scopeLeavingSoon(Builder $query): void
     {
-        $query->where('status', TripStatus::InProgress)->whereBetween('departure_at', [now(), now()->addDay()]);
+        $query->upcoming()->where('departure_at', '<=', now()->addDay());
     }
 
     /**
@@ -120,12 +140,9 @@ class Trip extends Model
         $query->orderByDesc('departure_at')->orderByDesc('id');
     }
 
-    /**
-     * Valor da passagem no formato R$ 1.250,00.
-     */
     public function formattedTicketPrice(): ?string
     {
-        return $this->ticket_price === null ? null : 'R$ '.number_format((float) $this->ticket_price, 2, ',', '.');
+        return $this->formatPrice($this->ticket_price);
     }
 
     /**

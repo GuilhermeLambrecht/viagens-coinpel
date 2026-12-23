@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PackageItem;
+use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\OrdersAlphabetically;
+use App\Models\Concerns\Searchable;
+use Database\Factories\PackageFactory;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Uma viagem com itens inclusos e valor fechado por pessoa.
+ */
+class Package extends Model
+{
+    /** @use HasFactory<PackageFactory> */
+    use FormatsPrice, HasFactory, OrdersAlphabetically, Searchable;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'trip_id',
+        'price',
+        'items',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'items' => '[]',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'items' => AsEnumCollection::of(PackageItem::class),
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Trip, $this>
+     */
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
+    }
+
+    public function formattedPrice(): ?string
+    {
+        return $this->formatPrice($this->price);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function searchableColumns(): array
+    {
+        return [
+            'name',
+            '(select trips.name from trips where trips.id = packages.trip_id)',
+            '(select destination from trips where trips.id = packages.trip_id)',
+        ];
+    }
+}
