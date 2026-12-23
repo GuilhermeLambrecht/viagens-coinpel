@@ -1,4 +1,6 @@
 {
+    "(and :count more error)": "(e mais :count erro)",
+    "(and :count more errors)": "(e mais :count erros)",
     "Forbidden": "Acesso não permitido",
     "Not Found": "Página não encontrada",
     "Page Expired": "Página expirada. Volte, atualize e tente de novo",

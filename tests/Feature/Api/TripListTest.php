@@ -93,6 +93,7 @@ class TripListTest extends TestCase
     }
 
     #[TestWith(['/api/unknown', 404])]
+    #[TestWith(['/api/login', 405])]
     public function test_errors_are_short_json_even_in_debug_mode(string $path, int $status): void
     {
         config(['app.debug' => true]);
