@@ -65,7 +65,7 @@ class TripController extends Controller
         return view('trips.form', [
             'trip' => $trip,
             'vehicles' => Vehicle::query()->orderBy('prefix')->get(),
-            'drivers' => Driver::query()->orderByRaw('name COLLATE "pt-BR-x-icu"')->orderBy('id')->get(),
+            'drivers' => Driver::query()->orderAlphabetically()->orderBy('id')->get(),
         ]);
     }
 }

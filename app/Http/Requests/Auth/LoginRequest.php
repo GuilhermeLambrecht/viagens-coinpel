@@ -2,22 +2,22 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    use LowercasesEmail;
+
     private const MAX_ATTEMPTS = 5;
 
     protected function prepareForValidation(): void
     {
-        if (is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
-        }
+        $this->lowercaseEmail();
     }
 
     /**
