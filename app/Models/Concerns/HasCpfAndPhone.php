@@ -29,4 +29,18 @@ trait HasCpfAndPhone
     {
         return ['cpf', "regexp_replace(cpf, '(...)(...)(...)(..)', '\\1.\\2.\\3-\\4')"];
     }
+
+    /**
+     * Para a busca: 53984492078, (53) 984492078 ou (53) 98449-2078.
+     *
+     * @return list<string>
+     */
+    protected function searchablePhone(): array
+    {
+        return [
+            'phone',
+            "regexp_replace(phone, '(..)(.+)', '(\\1) \\2')",
+            "regexp_replace(phone, '(..)(.+)(....)', '(\\1) \\2-\\3')",
+        ];
+    }
 }
