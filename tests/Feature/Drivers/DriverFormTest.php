@@ -7,6 +7,7 @@ use App\Enums\State;
 use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -20,6 +21,8 @@ class DriverFormTest extends TestCase
 
         $this->travelTo('2026-12-22 10:00');
         $this->actingAs(User::factory()->create());
+
+        Http::fake(['viacep.com.br/ws/96015190/json/' => Http::response(['localidade' => 'Pelotas', 'uf' => 'RS'])]);
     }
 
     public function test_drawer_has_the_figma_fields(): void

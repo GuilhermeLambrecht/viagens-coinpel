@@ -9,12 +9,10 @@
         @if ($type !== 'password') value="{{ old($name, $value) }}" @endif
         @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
         {{ $attributes->class([
-            'w-full rounded-field border bg-white outline-primary placeholder:text-placeholder disabled:text-muted',
+            'w-full rounded-field border border-line bg-white outline-primary placeholder:text-placeholder disabled:text-muted aria-invalid:border-danger',
             'h-[37px] px-[15px]' => in_array($size, ['sm', 'modal']),
             'h-[45px] px-[31px]' => $size === 'lg',
             'h-[45px] px-[19px] text-lg placeholder:font-light' => $size === 'login',
-            'border-danger' => $errors->has($name),
-            'border-line' => ! $errors->has($name),
         ]) }}
     >
 </x-field>
