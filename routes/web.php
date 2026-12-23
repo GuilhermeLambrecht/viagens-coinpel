@@ -12,6 +12,7 @@ use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\ZipCodeController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,8 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::resource('drivers', DriverController::class);
         Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
         Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
+
+        Route::get('zip-codes/{zipCode}', ZipCodeController::class)->where('zipCode', '[0-9]{8}')->name('zip-codes.show');
 
         Route::resource('trips', TripController::class)->except('show');
 
