@@ -23,10 +23,19 @@ class PackageRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'trip_id' => ['bail', 'required', 'integer', $this->tripWillStillHappen(...)],
             'price' => $this->priceRules(),
+        ];
+
+        // Quem já comprou conta com a viagem e os itens do dia da venda.
+        if ($this->route('package')?->contracts()->exists()) {
+            return $rules;
+        }
+
+        return [
+            ...$rules,
+            'trip_id' => ['bail', 'required', 'integer', $this->tripWillStillHappen(...)],
             'items' => ['required', 'array'],
             'items.*' => ['distinct', Rule::enum(PackageItem::class)],
         ];
