@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\Amenity;
 use App\Enums\SeatType;
 use App\Enums\VehicleType;
+use App\Models\Trip;
 use App\Models\Vehicle;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,7 +38,7 @@ class VehicleRequest extends FormRequest
             'plate' => ['bail', 'required', 'string', 'regex:/^[A-Z]{3}\d[A-Z\d]\d{2}$/', Rule::unique(Vehicle::class)->ignore($vehicle)],
             'model' => ['required', 'string', 'max:255'],
             'chassis' => ['required', 'string', 'max:255'],
-            'capacity' => ['bail', 'required', 'integer', 'between:1,100', $this->fitsWhoAlreadyBought(...)],
+            'capacity' => ['bail', 'required', 'integer', 'between:1,100', $this->fitsWhoAlreadyBought(...), $this->suitsTheDrivers(...)],
             'type' => ['required', Rule::enum(VehicleType::class)],
             'seat_type' => ['required', Rule::enum(SeatType::class)],
             'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
@@ -61,6 +62,25 @@ class VehicleRequest extends FormRequest
 
         if ($fullest?->sold_seats_count > $value) {
             $fail("A viagem {$fullest->nameWithDate()} já tem {$fullest->sold_seats_count} lugares vendidos.");
+        }
+    }
+
+    /**
+     * Ao aumentar a capacidade, quem vai dirigir precisa continuar com a CNH certa para o veículo.
+     */
+    private function suitsTheDrivers(string $attribute, mixed $value, Closure $fail): void
+    {
+        $vehicle = $this->route('vehicle');
+
+        if (! $vehicle || $value <= $vehicle->capacity) {
+            return;
+        }
+
+        $trip = $vehicle->trips()->notArrived()->with('driver')->orderBy('departure_at')->get()
+            ->first(fn (Trip $trip) => $trip->driver->canDrive($vehicle) && ! $trip->driver->license_category->canCarry((int) $value));
+
+        if ($trip) {
+            $fail("O motorista da viagem {$trip->nameWithDate()} não tem CNH D ou E.");
         }
     }
 

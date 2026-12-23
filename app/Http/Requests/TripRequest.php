@@ -75,9 +75,12 @@ class TripRequest extends FormRequest
 
         $availability = new TripAvailability($this->moment('departure'), $this->moment('arrival'), $this->route('trip'));
 
+        $vehicleId = $errors->has('vehicle_id') ? null : $this->integer('vehicle_id');
+        $driverId = $errors->has('driver_id') ? null : $this->integer('driver_id');
+
         $problems = [
-            'vehicle_id' => $errors->has('vehicle_id') ? null : $availability->vehicleProblem($this->integer('vehicle_id')),
-            'driver_id' => $errors->has('driver_id') ? null : $availability->driverProblem($this->integer('driver_id')),
+            'vehicle_id' => $vehicleId === null ? null : $availability->vehicleProblem($vehicleId),
+            'driver_id' => $driverId === null ? null : $availability->driverProblem($driverId, $vehicleId),
         ];
 
         foreach (array_filter($problems) as $field => $problem) {

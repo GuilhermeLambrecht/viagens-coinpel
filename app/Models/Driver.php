@@ -84,6 +84,11 @@ class Driver extends Model
         return $this->hasLicense() && $this->license_expires_at->toDateString() >= $date->toDateString();
     }
 
+    public function canDrive(Vehicle $vehicle): bool
+    {
+        return $this->license_category?->canCarry($vehicle->capacity) ?? false;
+    }
+
     /**
      * A foto fica fora da pasta pública. O "v" muda junto com ela, para o navegador não mostrar a antiga.
      */

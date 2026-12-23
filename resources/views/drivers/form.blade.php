@@ -53,7 +53,8 @@
             </x-drawer.section>
 
             <x-drawer.section id="license" title="CNH" x-data="{ hasLicense: {{ Js::from((string) old('has_license', $hasLicense)) }} }">
-                <div class="grid grid-cols-[109px_1fr] gap-[21px]">
+                {{-- O primeiro campo é estreito, então a mensagem de erro dele usa a largura da seção. --}}
+                <div class="@container grid grid-cols-[109px_1fr] gap-[21px] [&>:first-child>p]:w-[100cqw]">
                     <x-select name="has_license" label="CNH" :options="['1' => 'Sim', '0' => 'Não']" :value="$hasLicense" :placeholder="false" compact @change="hasLicense = $el.value" />
                     <x-select name="license_category" label="Categoria" :options="App\Enums\LicenseCategory::options()" :value="$driver->license_category?->value" compact required ::disabled="hasLicense === '0'" />
                 </div>

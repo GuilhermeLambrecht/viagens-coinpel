@@ -89,7 +89,40 @@ class DriverFormTest extends TestCase
 
     public function test_driver_is_accepted_on_the_18th_birthday(): void
     {
-        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22']))->assertSessionHasNoErrors();
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'license_category' => 'B']))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['D'])]
+    #[TestWith(['E'])]
+    #[TestWith(['AD'])]
+    #[TestWith(['AE'])]
+    public function test_bus_license_requires_21_years(string $category): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2005-12-23', 'license_category' => $category]))
+            ->assertSessionHasErrors(['license_category' => 'Para a categoria D ou E, o motorista precisa ter pelo menos 21 anos.']);
+
+        $this->assertDatabaseEmpty('drivers');
+
+        $this->post('/drivers', $this->validData(['birth_date' => '2005-12-22', 'license_category' => $category]))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['A'])]
+    #[TestWith(['B'])]
+    #[TestWith(['C'])]
+    #[TestWith(['AB'])]
+    #[TestWith(['AC'])]
+    public function test_other_licenses_only_require_18_years(string $category): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'license_category' => $category]))->assertSessionHasNoErrors();
+    }
+
+    public function test_age_for_a_bus_is_not_checked_without_a_license_or_a_valid_date(): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2000-02-31']))
+            ->assertSessionHasErrors('birth_date')
+            ->assertSessionDoesntHaveErrors('license_category');
+
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'has_license' => '0']))->assertSessionHasNoErrors();
     }
 
     public function test_license_expiring_this_month_is_accepted(): void

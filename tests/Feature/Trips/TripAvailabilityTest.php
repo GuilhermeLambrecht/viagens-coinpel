@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\ContractStatus;
+use App\Enums\LicenseCategory;
 use App\Enums\TripStatus;
 use App\Models\Contract;
 use App\Models\Driver;
@@ -207,6 +208,84 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
 
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'in_progress']))->assertSessionHasErrors('driver_id');
+    }
+
+    #[TestWith(['B'])]
+    #[TestWith(['C'])]
+    #[TestWith(['AB'])]
+    #[TestWith(['AC'])]
+    public function test_more_than_8_passengers_require_a_bus_license(string $category): void
+    {
+        $this->driver->update(['license_category' => $category]);
+
+        $this->vehicle->update(['capacity' => 9]);
+        $this->post('/trips', $this->validData())
+            ->assertSessionHasErrors(['driver_id' => "Este veículo leva 9 passageiros e exige CNH D ou E. A deste motorista é {$category}."])
+            ->assertSessionDoesntHaveErrors('vehicle_id');
+
+        $this->vehicle->update(['capacity' => 8]);
+        $this->post('/trips', $this->validData())->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['D'])]
+    #[TestWith(['E'])]
+    #[TestWith(['AD'])]
+    #[TestWith(['AE'])]
+    public function test_bus_license_serves_any_vehicle(string $category): void
+    {
+        $this->driver->update(['license_category' => $category]);
+
+        foreach ([8, 9] as $capacity) {
+            $this->vehicle->update(['capacity' => $capacity]);
+            $this->post('/trips', $this->validData(['departure_date' => "2027-04-0{$capacity}", 'arrival_date' => "2027-04-0{$capacity}"]))->assertSessionHasNoErrors();
+        }
+    }
+
+    #[TestWith([8])]
+    #[TestWith([9])]
+    public function test_motorcycle_license_never_serves(int $capacity): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::A]);
+        $this->vehicle->update(['capacity' => $capacity]);
+
+        $this->post('/trips', $this->validData())->assertSessionHasErrors(['driver_id' => 'A CNH deste motorista é só para moto.']);
+    }
+
+    public function test_changing_only_the_vehicle_checks_the_license_again(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+        $this->vehicle->update(['capacity' => 8]);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 46])->id]))
+            ->assertSessionHasErrors(['driver_id' => 'Este veículo leva 46 passageiros e exige CNH D ou E. A deste motorista é B.']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 7])->id]))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_old_trip_with_the_wrong_license_can_still_be_corrected(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['name' => 'Praia']))->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData(['arrival_time' => '15:00']))->assertSessionHasErrors('driver_id');
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasErrors('driver_id');
+    }
+
+    public function test_unknown_vehicle_shows_only_its_own_error(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+
+        $this->post('/trips', $this->validData(['vehicle_id' => 999999]))
+            ->assertSessionHasErrors('vehicle_id')
+            ->assertSessionDoesntHaveErrors('driver_id');
+
+        // O que não depende do veículo continua aparecendo.
+        $this->driver->update(['license_category' => LicenseCategory::A]);
+        $this->post('/trips', $this->validData(['vehicle_id' => 999999]))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
     }
 
     public function test_everyone_who_already_bought_must_fit_in_the_new_vehicle(): void
