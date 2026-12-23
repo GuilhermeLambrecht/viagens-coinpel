@@ -49,6 +49,20 @@ class User extends Authenticatable
     ];
 
     /**
+     * Trocar a senha, bloquear ou deletar encerra também o acesso pela API.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged(['password', 'blocked_at'])) {
+                $user->tokens()->delete();
+            }
+        });
+
+        static::deleted(fn (User $user) => $user->tokens()->delete());
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
