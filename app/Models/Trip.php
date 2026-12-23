@@ -80,6 +80,16 @@ class Trip extends Model
     }
 
     /**
+     * Da saída mais nova para a mais antiga.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeLatestFirst(Builder $query): void
+    {
+        $query->orderByDesc('departure_at')->orderByDesc('id');
+    }
+
+    /**
      * Valor da passagem no formato R$ 1.250,00.
      */
     public function formattedTicketPrice(): ?string
