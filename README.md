@@ -51,7 +51,7 @@ O `docker compose` sobe o banco de dados. O `composer setup` instala as dependê
 
 ### Dados de exemplo (opcional)
 
-O sistema começa com as listas vazias. Este comando cadastra 5 veículos, 5 motoristas e 12 viagens fictícias:
+O sistema começa com as listas vazias. Este comando cadastra 5 veículos, 5 motoristas e 18 viagens fictícias:
 
 ```bash
 php artisan db:seed --class=DemoSeeder
@@ -144,7 +144,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. Clientes, Estatísticas, Contratos e Pacotes não têm tela no design e abrem uma página "em construção" |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Estatísticas** resume as viagens de cada ano. Clientes, Contratos e Pacotes não têm tela no design e abrem uma página "em construção" |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -186,6 +186,7 @@ tests/Feature/          Testes por módulo
 - **Veículo ou motorista com viagem não pode ser deletado,** para não perder o histórico. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
+- **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
