@@ -33,7 +33,8 @@ class TripRequest extends FormRequest
             'status' => ['required', Rule::enum(TripStatus::class)],
             'name' => ['required', 'string', 'max:255'],
             'rule' => ['required', Rule::enum(TripRule::class)],
-            'departure_date' => ['required', 'date_format:Y-m-d'],
+            // O limite recusa o ano digitado com dois números: 30/03/27 chega como 0027-03-30.
+            'departure_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'departure_time' => ['required', 'date_format:H:i'],
             'origin' => ['required', 'string', 'max:255'],
             'destination' => ['required', 'string', 'max:255'],
@@ -87,6 +88,7 @@ class TripRequest extends FormRequest
     {
         return [
             '*.date_format' => 'Informe um valor válido no campo :attribute.',
+            'departure_date.after_or_equal' => 'Informe uma data a partir do ano 2000.',
             'ticket_price.decimal' => 'Informe um valor como R$ 40,00.',
             'ticket_price.between' => 'O valor deve ficar entre R$ 0,00 e R$ 99.999,99.',
         ];
