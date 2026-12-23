@@ -167,7 +167,8 @@ app/
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
 ├── Models/             Usuário, veículo, motorista e viagem
-└── Policies/           Quem pode bloquear, deletar e usar a API
+├── Policies/           Quem pode bloquear, deletar e usar a API
+└── Services/           Confere se o veículo e o motorista podem fazer a viagem
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo

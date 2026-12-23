@@ -5,8 +5,8 @@ namespace App\Http\Requests;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Models\Driver;
-use App\Models\Trip;
 use App\Models\Vehicle;
+use App\Services\TripAvailability;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -65,69 +65,26 @@ class TripRequest extends FormRequest
     }
 
     /**
-     * Uma viagem cancelada não ocupa ninguém, então pode ser salva sem esta conferência.
+     * Só confere com o horário certo. Uma viagem cancelada não ocupa ninguém, então pode ser salva sem conferência.
      */
     private function checkAvailability(Validator $validator): void
     {
-        if ($validator->errors()->hasAny(['status', ...self::SCHEDULE]) || $this->input('status') === TripStatus::Canceled->value) {
+        $errors = $validator->errors();
+
+        if ($errors->hasAny(['status', ...self::SCHEDULE]) || $this->input('status') === TripStatus::Canceled->value) {
             return;
         }
 
+        $availability = new TripAvailability($this->moment('departure'), $this->moment('arrival'), $this->route('trip'));
+
         $problems = [
-            'vehicle_id' => fn () => $this->scheduleConflict('vehicle_id', 'Este veículo'),
-            'driver_id' => fn () => $this->licenseProblem() ?? $this->scheduleConflict('driver_id', 'Este motorista'),
+            'vehicle_id' => $errors->has('vehicle_id') ? null : $availability->vehicleProblem($this->integer('vehicle_id')),
+            'driver_id' => $errors->has('driver_id') ? null : $availability->driverProblem($this->integer('driver_id')),
         ];
 
-        foreach ($problems as $field => $problem) {
-            if (! $validator->errors()->has($field) && $this->needsCheck($field) && $message = $problem()) {
-                $validator->errors()->add($field, $message);
-            }
+        foreach (array_filter($problems) as $field => $problem) {
+            $errors->add($field, $problem);
         }
-    }
-
-    /**
-     * Com o mesmo horário e a mesma escolha, uma viagem antiga pode ser concluída ou corrigida sem nova conferência.
-     */
-    private function needsCheck(string $field): bool
-    {
-        $trip = $this->route('trip');
-
-        return ! $trip
-            || $trip->status === TripStatus::Canceled
-            || $trip->{$field} !== $this->integer($field)
-            || $trip->departure_at->ne($this->moment('departure'))
-            || $trip->arrival_at->ne($this->moment('arrival'));
-    }
-
-    private function licenseProblem(): ?string
-    {
-        $driver = Driver::findOrFail($this->integer('driver_id'));
-
-        if (! $driver->hasLicense()) {
-            return 'Este motorista não tem CNH cadastrada.';
-        }
-
-        if ($driver->licenseIsValidOn($this->moment('arrival'))) {
-            return null;
-        }
-
-        $verb = $driver->licenseIsValidOn(today()) ? 'vence' : 'venceu';
-
-        return "A CNH deste motorista {$verb} em {$driver->license_expires_at->format('d/m/Y')}, antes do fim da viagem.";
-    }
-
-    private function scheduleConflict(string $field, string $subject): ?string
-    {
-        $other = Trip::query()
-            ->occupying($this->moment('departure'), $this->moment('arrival'))
-            ->where($field, $this->integer($field))
-            ->when($this->route('trip'), fn ($query, $trip) => $query->whereKeyNot($trip->id))
-            ->orderBy('departure_at')
-            ->first();
-
-        return $other
-            ? "{$subject} já está na viagem {$other->name}, de {$other->departure_at->format('d/m/Y H:i')} até {$other->arrival_at->format('d/m/Y H:i')}."
-            : null;
     }
 
     /**
