@@ -30,7 +30,7 @@
         <x-drawer.body gap="gap-[30px]">
             <x-drawer.section id="personal" title="Dados pessoais">
                 <x-input name="name" label="Nome completo" :value="$driver->name" maxlength="255" autocomplete="off" required autofocus />
-                <x-input name="birth_date" label="Data de nascimento" type="date" :value="$driver->birth_date?->format('Y-m-d')" min="1900-01-02" :max="today()->subDay()->format('Y-m-d')" required />
+                <x-input name="birth_date" label="Data de nascimento" type="date" :value="$driver->birth_date?->format('Y-m-d')" min="1900-01-02" :max="today()->subYears(18)->format('Y-m-d')" required />
                 <x-input name="registration_number" label="Matrícula" :value="$driver->registration_number" maxlength="20" autocomplete="off" required />
                 <x-input name="cpf" label="CPF" :value="$driver->formattedCpf()" x-mask="999.999.999-99" inputmode="numeric" autocomplete="off" required />
                 <x-input name="rg" label="RG" :value="$driver->rg" maxlength="20" autocomplete="off" required />

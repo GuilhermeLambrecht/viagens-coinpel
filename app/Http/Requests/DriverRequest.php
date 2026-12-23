@@ -39,7 +39,7 @@ class DriverRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
+            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'after:1900-01-01', 'before_or_equal:-18 years'],
             'registration_number' => ['required', 'string', 'max:20', $uniqueDriver()],
             'cpf' => ['bail', 'required', new Cpf, $uniqueDriver()],
             'rg' => ['required', 'string', 'max:20'],
@@ -108,7 +108,7 @@ class DriverRequest extends FormRequest
         return [
             'birth_date.date_format' => 'Informe uma data de nascimento válida.',
             'birth_date.after' => 'Informe uma data de nascimento válida.',
-            'birth_date.before' => 'Informe uma data de nascimento válida.',
+            'birth_date.before_or_equal' => 'O motorista precisa ter pelo menos 18 anos.',
             'zip_code.digits' => 'Informe um CEP com 8 números.',
             'phone.regex' => 'Informe um telefone com DDD, como (53) 984492078.',
             'license_number.digits' => 'Informe os 11 números da CNH.',

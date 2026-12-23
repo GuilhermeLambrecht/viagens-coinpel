@@ -103,6 +103,27 @@ class TripFormTest extends TestCase
             ->assertSessionHasErrors(['departure_date' => 'Informe uma data a partir do ano 2000.']);
     }
 
+    #[TestWith(['departure_date'])]
+    #[TestWith(['arrival_date'])]
+    public function test_dates_more_than_five_years_ahead_are_rejected(string $field): void
+    {
+        $this->travelTo('2026-12-23 10:00');
+
+        $this->post('/trips', $this->validData([$field => '2031-12-24']))
+            ->assertSessionHasErrors([$field => 'Informe uma data de até 5 anos à frente.']);
+
+        $this->assertDatabaseEmpty('trips');
+    }
+
+    public function test_trip_exactly_five_years_ahead_is_accepted(): void
+    {
+        $this->travelTo('2026-12-23 10:00');
+        $this->driver->update(['license_expires_at' => '2031-12-31']);
+
+        $this->post('/trips', $this->validData(['departure_date' => '2031-12-22', 'arrival_date' => '2031-12-23']))
+            ->assertSessionHasNoErrors();
+    }
+
     #[TestWith(['2027-03-30', '15:00'])]
     #[TestWith(['2027-03-30', '14:59'])]
     #[TestWith(['2027-03-29', '23:00'])]

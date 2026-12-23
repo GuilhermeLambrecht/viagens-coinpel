@@ -36,13 +36,13 @@ class TripRequest extends FormRequest
             'status' => ['required', Rule::enum(TripStatus::class)],
             'name' => ['required', 'string', 'max:255'],
             'rule' => ['required', Rule::enum(TripRule::class)],
-            // O limite recusa o ano digitado com dois números: 30/03/27 chega como 0027-03-30.
-            'departure_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
+            // Os limites recusam o ano digitado errado. Com dois números, 30/03/27 chega como 0027-03-30.
+            'departure_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:+5 years'],
             'departure_time' => ['required', 'date_format:H:i'],
             'origin' => ['required', 'string', 'max:255'],
             'destination' => ['required', 'string', 'max:255'],
             'ticket_price' => ['bail', 'required', 'decimal:0,2', 'between:0,99999.99'],
-            'arrival_date' => ['required', 'date_format:Y-m-d'],
+            'arrival_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:+5 years'],
             'arrival_time' => ['required', 'date_format:H:i'],
             'vehicle_id' => ['bail', 'required', 'integer', Rule::exists(Vehicle::class, 'id')],
             'driver_id' => ['bail', 'required', 'integer', Rule::exists(Driver::class, 'id')],
@@ -157,6 +157,7 @@ class TripRequest extends FormRequest
         return [
             '*.date_format' => 'Informe um valor válido no campo :attribute.',
             'departure_date.after_or_equal' => 'Informe uma data a partir do ano 2000.',
+            '*.before_or_equal' => 'Informe uma data de até 5 anos à frente.',
             'ticket_price.decimal' => 'Informe um valor como R$ 40,00.',
             'ticket_price.between' => 'O valor deve ficar entre R$ 0,00 e R$ 99.999,99.',
         ];
