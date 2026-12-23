@@ -138,6 +138,7 @@ class TripAvailabilityTest extends TestCase
 
     public function test_old_conflict_does_not_block_other_changes(): void
     {
+        $this->travelTo('2027-03-31');
         $this->chocoFest();
         $old = $this->chocoFest(['name' => 'Beto Carrero']);
 
@@ -198,6 +199,7 @@ class TripAvailabilityTest extends TestCase
 
     public function test_old_trip_can_be_completed_or_canceled_after_the_driver_lost_the_license(): void
     {
+        $this->travelTo('2027-03-31');
         $trip = $this->chocoFest();
         $this->driver->update(['license_number' => null, 'license_category' => null, 'license_expires_at' => null]);
 

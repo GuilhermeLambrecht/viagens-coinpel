@@ -16,6 +16,8 @@ class TripFormTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const HAS_NOT_LEFT = 'A viagem só pode ser concluída depois da saída.';
+
     private Vehicle $vehicle;
 
     private Driver $driver;
@@ -131,6 +133,63 @@ class TripFormTest extends TestCase
     {
         $this->post('/trips', $this->validData(['arrival_date' => $date, 'arrival_time' => $time]))
             ->assertSessionHasErrors(['arrival_time' => 'A chegada deve ser depois da saída.']);
+    }
+
+    public function test_trip_is_completed_only_after_the_departure(): void
+    {
+        $trip = Trip::factory()->create();
+        $completed = $this->validData(['status' => 'completed']);
+
+        $this->travelTo('2027-03-30 14:59:59');
+        $this->put("/trips/{$trip->id}", $completed)->assertSessionHasErrors(['status' => self::HAS_NOT_LEFT]);
+        $this->assertSame(TripStatus::InProgress, $trip->refresh()->status);
+
+        $this->travelTo('2027-03-30 15:00:00');
+        $this->put("/trips/{$trip->id}", $completed)->assertSessionHasNoErrors();
+        $this->assertSame(TripStatus::Completed, $trip->refresh()->status);
+    }
+
+    public function test_completed_trip_cannot_be_moved_to_the_future(): void
+    {
+        $this->travelTo('2027-04-10 10:00');
+        $trip = Trip::factory()->create(['status' => TripStatus::Completed, 'departure_at' => '2027-03-30 15:00', 'arrival_at' => '2027-03-31 02:30']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'completed', 'departure_date' => '2027-04-20', 'arrival_date' => '2027-04-21']))
+            ->assertSessionHasErrors(['status' => self::HAS_NOT_LEFT]);
+
+        $this->assertSame('2027-03-30', $trip->refresh()->departure_at->toDateString());
+    }
+
+    public function test_new_trip_is_created_as_completed_only_if_it_already_left(): void
+    {
+        $this->travelTo('2027-03-01');
+        $this->post('/trips', $this->validData(['status' => 'completed']))->assertSessionHasErrors(['status' => self::HAS_NOT_LEFT]);
+        $this->assertDatabaseEmpty('trips');
+
+        // Uma viagem antiga pode ser registrada depois que aconteceu.
+        $this->travelTo('2027-05-01');
+        $this->post('/trips', $this->validData(['status' => 'completed']))->assertSessionHasNoErrors();
+    }
+
+    public function test_status_error_appears_on_the_page_and_the_choice_stays(): void
+    {
+        $this->travelTo('2027-03-01');
+
+        $response = $this->from('/trips/create')->followingRedirects()
+            ->post('/trips', $this->validData(['status' => 'completed']))
+            ->assertSeeInOrder(['Status da viagem', self::HAS_NOT_LEFT, 'Informações da viagem:']);
+
+        $this->assertMatchesRegularExpression('/value="completed"[^>]*selected/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<select\s+name="status"[^>]*aria-invalid="true" aria-describedby="status-error"/', $response->getContent());
+    }
+
+    #[TestWith(['departure_date', ''])]
+    #[TestWith(['departure_time', '25:00'])]
+    public function test_status_is_not_checked_without_a_valid_departure(string $field, string $value): void
+    {
+        $this->post('/trips', $this->validData(['status' => 'completed', $field => $value]))
+            ->assertSessionHasErrors($field)
+            ->assertSessionDoesntHaveErrors('status');
     }
 
     public function test_page_opens_with_the_trip_data(): void
