@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class NavigationTest extends TestCase
@@ -65,5 +66,16 @@ class NavigationTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.route('users.index').'"', false)
             ->assertDontSee('aria-current="page"', false);
+    }
+
+    #[TestWith(['/users/abc/edit'])]
+    #[TestWith(['/vehicles/abc/edit'])]
+    #[TestWith(['/drivers/abc'])]
+    #[TestWith(['/drivers/abc/photo'])]
+    #[TestWith(['/trips/abc/edit'])]
+    #[TestWith(['/trips/99999999999999999999/edit'], 'maior que o id do banco')]
+    public function test_invalid_id_in_the_address_is_not_found(string $path): void
+    {
+        $this->get($path)->assertNotFound();
     }
 }
