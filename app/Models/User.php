@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\UserStatus;
+use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,11 +12,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, Searchable;
+    use HasApiTokens, HasFactory, Notifiable, OrdersAlphabetically, Searchable;
 
     /**
      * The attributes that are mass assignable.
@@ -46,6 +47,20 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    /**
+     * Trocar a senha, bloquear ou deletar encerra também o acesso pela API.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged(['password', 'blocked_at'])) {
+                $user->tokens()->delete();
+            }
+        });
+
+        static::deleted(fn (User $user) => $user->tokens()->delete());
+    }
 
     /**
      * Get the attributes that should be cast.

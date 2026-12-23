@@ -54,7 +54,9 @@
     <x-pagination :paginator="$vehicles" />
 
     @if ($drawerVehicle)
-        @include('vehicles.drawer', ['vehicle' => $drawerVehicle])
+        <x-slot:drawer>
+            @include('vehicles.drawer', ['vehicle' => $drawerVehicle])
+        </x-slot:drawer>
     @endif
 
     <x-confirm-delete title="Deletar veículo" />

@@ -3,6 +3,8 @@
     // Mantém a busca, os filtros e a página da lista ao salvar ou voltar.
     $query = request()->query();
     $listUrl = route('trips.index', $query);
+
+    $lastDate = today()->addYears(5)->format('Y-m-d');
 @endphp
 
 <x-layouts.app :title="$trip->exists ? $trip->name : 'Nova viagem'" :bell="false">
@@ -49,12 +51,12 @@
                         <x-input size="lg" name="name" label="Nome da viagem" :value="$trip->name" maxlength="255" autocomplete="off" required />
                     </div>
                     <x-select size="lg" name="rule" label="Regra" :options="App\Enums\TripRule::options()" :value="$trip->rule?->value" required />
-                    <x-input size="lg" name="departure_date" label="Data" type="date" :value="$trip->departure_at?->format('Y-m-d')" required />
+                    <x-input size="lg" name="departure_date" label="Data" type="date" :value="$trip->departure_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
                     <x-input size="lg" name="departure_time" label="Horário de Saída" type="time" :value="$trip->departure_at?->format('H:i')" required />
                     <x-input size="lg" name="origin" label="Origem" :value="$trip->origin" maxlength="255" autocomplete="off" required />
                     <x-input size="lg" name="destination" label="Destino" :value="$trip->destination" maxlength="255" autocomplete="off" required />
-                    <x-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" x-mask:dynamic="'R$ ' + $money($input, ',', '.')" placeholder="R$ 0,00" inputmode="decimal" autocomplete="off" required />
-                    <x-input size="lg" name="arrival_date" label="Data de chegada" type="date" :value="$trip->arrival_at?->format('Y-m-d')" required />
+                    <x-price-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" required />
+                    <x-input size="lg" name="arrival_date" label="Data de chegada" type="date" :value="$trip->arrival_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
                     <x-input size="lg" name="arrival_time" label="Horário de chegada" type="time" :value="$trip->arrival_at?->format('H:i')" required />
                 </x-form-grid>
             </section>

@@ -23,8 +23,7 @@ class TripController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('rule'), fn ($query, $rule) => $query->where('rule', $rule))
-            ->orderByDesc('departure_at')
-            ->orderByDesc('id');
+            ->latestFirst();
 
         return view('trips.index', ['trips' => $this->paginate($query, 'trips.index')]);
     }
@@ -55,9 +54,19 @@ class TripController extends Controller
 
     public function destroy(Request $request, Trip $trip): RedirectResponse
     {
+        $list = redirect()->route('trips.index', $request->query());
+
+        if ($trip->contracts()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem contratos e não pode ser deletada.");
+        }
+
+        if ($trip->packages()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem pacotes cadastrados e não pode ser deletada.");
+        }
+
         $trip->delete();
 
-        return redirect()->route('trips.index', $request->query())->with('success', 'Viagem deletada.');
+        return $list->with('success', 'Viagem deletada.');
     }
 
     private function form(Trip $trip): View
@@ -65,7 +74,7 @@ class TripController extends Controller
         return view('trips.form', [
             'trip' => $trip,
             'vehicles' => Vehicle::query()->orderBy('prefix')->get(),
-            'drivers' => Driver::query()->orderByRaw('name COLLATE "pt-BR-x-icu"')->orderBy('id')->get(),
+            'drivers' => Driver::query()->orderAlphabetically()->orderBy('id')->get(),
         ]);
     }
 }

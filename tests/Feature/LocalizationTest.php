@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LocalizationTest extends TestCase
@@ -25,5 +27,18 @@ class LocalizationTest extends TestCase
         $portuguese = require lang_path('pt_BR/validation.php');
 
         $this->assertSame([], array_diff(array_keys($english), array_keys($portuguese), ['custom']));
+    }
+
+    #[TestWith([403, 'Acesso não permitido'])]
+    #[TestWith([404, 'Página não encontrada'])]
+    #[TestWith([405, 'Não foi possível abrir esta página'])]
+    #[TestWith([419, 'Página expirada'])]
+    #[TestWith([500, 'Erro no servidor'])]
+    #[TestWith([503, 'Sistema em manutenção'])]
+    public function test_error_pages_are_in_portuguese(int $status, string $message): void
+    {
+        Route::get('/error', fn () => abort($status));
+
+        $this->get('/error')->assertStatus($status)->assertSee($message);
     }
 }

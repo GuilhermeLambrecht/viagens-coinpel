@@ -4,7 +4,10 @@ namespace App\Models;
 
 use App\Enums\LicenseCategory;
 use App\Enums\State;
+use App\Models\Concerns\HasCpfAndPhone;
+use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
+use Carbon\CarbonInterface;
 use Database\Factories\DriverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 class Driver extends Model
 {
     /** @use HasFactory<DriverFactory> */
-    use HasFactory, Searchable;
+    use HasCpfAndPhone, HasFactory, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -74,19 +77,11 @@ class Driver extends Model
     }
 
     /**
-     * O CPF é salvo só com números e exibido como 048.247.100-06.
+     * A CNH ainda vale no próprio dia do vencimento.
      */
-    public function formattedCpf(): string
+    public function licenseIsValidOn(CarbonInterface $date): bool
     {
-        return preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', (string) $this->cpf);
-    }
-
-    /**
-     * O telefone é salvo só com números e exibido como (53) 984492078.
-     */
-    public function formattedPhone(): string
-    {
-        return preg_replace('/^(\d{2})(\d+)$/', '($1) $2', (string) $this->phone);
+        return $this->hasLicense() && $this->license_expires_at->toDateString() >= $date->toDateString();
     }
 
     /**
@@ -114,12 +109,10 @@ class Driver extends Model
     }
 
     /**
-     * O CPF aparece duas vezes para ser encontrado com ou sem a pontuação.
-     *
      * @return list<string>
      */
     protected function searchableColumns(): array
     {
-        return ['name', 'email', 'registration_number', 'cpf', "regexp_replace(cpf, '(...)(...)(...)(..)', '\\1.\\2.\\3-\\4')"];
+        return ['name', 'email', 'registration_number', ...$this->searchableCpf()];
     }
 }

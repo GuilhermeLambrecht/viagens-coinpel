@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class NavigationTest extends TestCase
@@ -65,5 +66,33 @@ class NavigationTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.route('users.index').'"', false)
             ->assertDontSee('aria-current="page"', false);
+    }
+
+    #[TestWith(['/users/abc/edit'])]
+    #[TestWith(['/clients/abc/edit'])]
+    #[TestWith(['/vehicles/abc/edit'])]
+    #[TestWith(['/drivers/abc'])]
+    #[TestWith(['/drivers/abc/photo'])]
+    #[TestWith(['/trips/abc/edit'])]
+    #[TestWith(['/packages/abc/edit'])]
+    #[TestWith(['/contracts/abc/edit'])]
+    #[TestWith(['/trips/99999999999999999999/edit'], 'maior que o id do banco')]
+    public function test_invalid_id_in_the_address_is_not_found(string $path): void
+    {
+        $this->get($path)->assertNotFound();
+    }
+
+    #[TestWith(['/users'])]
+    #[TestWith(['/clients'])]
+    #[TestWith(['/vehicles'])]
+    #[TestWith(['/drivers'])]
+    #[TestWith(['/packages'])]
+    #[TestWith(['/contracts'])]
+    public function test_keyboard_does_not_reach_the_page_behind_an_open_drawer(string $path): void
+    {
+        $this->get($path)->assertDontSee(' inert ', false);
+
+        // A página de trás termina no </main>, e a gaveta fica fora dela.
+        $this->get("{$path}/create")->assertSeeInOrder([' inert ', 'aria-label="Menu principal"', '</main>', 'role="dialog"'], false);
     }
 }

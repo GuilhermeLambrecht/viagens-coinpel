@@ -2,19 +2,23 @@
 
 namespace App\Models;
 
+use App\Enums\ContractStatus;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\Searchable;
+use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use HasFactory, Searchable;
+    use FormatsPrice, HasFactory, Searchable;
 
     /**
      * @var list<string>
@@ -70,21 +74,110 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<Package, $this>
+     */
+    public function packages(): HasMany
+    {
+        return $this->hasMany(Package::class);
+    }
+
+    /**
+     * @return HasMany<Contract, $this>
+     */
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class);
+    }
+
+    /**
+     * Os contratos que ocupam um lugar no veículo. Cada um vale por uma pessoa, e o cancelado libera o lugar.
+     *
+     * @return HasMany<Contract, $this>
+     */
+    public function soldSeats(): HasMany
+    {
+        return $this->contracts()->whereNot('status', ContractStatus::Canceled);
+    }
+
+    /**
+     * Em uma lista de viagens, usar withCount('soldSeats') para contar todas de uma vez.
+     */
+    public function seatsLeft(): int
+    {
+        return max(0, $this->vehicle->capacity - ($this->sold_seats_count ?? $this->soldSeats()->count()));
+    }
+
+    /**
+     * Viagens que ainda vão acontecer.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeUpcoming(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->where('departure_at', '>=', now());
+    }
+
+    /**
      * Viagens que ainda vão acontecer e saem nas próximas 24 horas.
      *
      * @param  Builder<Trip>  $query
      */
     public function scopeLeavingSoon(Builder $query): void
     {
-        $query->where('status', TripStatus::InProgress)->whereBetween('departure_at', [now(), now()->addDay()]);
+        $query->upcoming()->where('departure_at', '<=', now()->addDay());
     }
 
     /**
-     * Valor da passagem no formato R$ 1.250,00.
+     * Viagens que ocupam o veículo e o motorista neste período. Uma pode sair no mesmo minuto em que a outra chega.
+     *
+     * @param  Builder<Trip>  $query
      */
+    public function scopeOccupying(Builder $query, CarbonInterface $departure, CarbonInterface $arrival): void
+    {
+        $query->notCanceled()
+            ->where('departure_at', '<', $arrival)
+            ->where('arrival_at', '>', $departure);
+    }
+
+    /**
+     * Viagens que saem neste ano.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeDepartingIn(Builder $query, int $year): void
+    {
+        $query->where('departure_at', '>=', "{$year}-01-01")->where('departure_at', '<', ($year + 1).'-01-01');
+    }
+
+    /**
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNotCanceled(Builder $query): void
+    {
+        $query->whereNot('status', TripStatus::Canceled);
+    }
+
+    /**
+     * Da saída mais nova para a mais antiga.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeLatestFirst(Builder $query): void
+    {
+        $query->orderByDesc('departure_at')->orderByDesc('id');
+    }
+
+    /**
+     * Para escolher uma viagem em uma lista, já que o nome pode se repetir.
+     */
+    public function nameWithDate(): string
+    {
+        return "{$this->name} - {$this->departure_at->format('d/m/Y')}";
+    }
+
     public function formattedTicketPrice(): ?string
     {
-        return $this->ticket_price === null ? null : 'R$ '.number_format((float) $this->ticket_price, 2, ',', '.');
+        return $this->formatPrice($this->ticket_price);
     }
 
     /**

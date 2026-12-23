@@ -1,0 +1,12 @@
+{
+    "(and :count more error)": "(e mais :count erro)",
+    "(and :count more errors)": "(e mais :count erros)",
+    "Forbidden": "Acesso não permitido",
+    "Not Found": "Página não encontrada",
+    "Page Expired": "Página expirada. Volte, atualize e tente de novo",
+    "Server Error": "Erro no servidor. Tente de novo em alguns minutos",
+    "Service Unavailable": "Sistema em manutenção",
+    "This action is unauthorized.": "Esta ação não é permitida",
+    "Too Many Requests": "Muitas tentativas. Espere um pouco e tente de novo",
+    "Unauthorized": "Acesso não autorizado"
+}

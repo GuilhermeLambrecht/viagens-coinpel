@@ -1,7 +1,224 @@
 # Viagens COINPEL
 
-Sistema web para gerenciamento de viagens de turismo, desenvolvido como teste prático para a COINPEL (Companhia de Informática de Pelotas).
+Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viagens, pacotes, veículos, motoristas, clientes, contratos e os administradores que usam o sistema. Também tem uma API que lista as viagens em JSON.
 
-## Fluxo de trabalho
+Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática de Pelotas), seguindo o design do Figma fornecido.
 
-A `main` é a produção e a `homolog` é a homologação. Cada funcionalidade tem a própria branch e entra na `homolog` por pull request. Os detalhes estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+| Login | Viagens |
+| ----- | ------- |
+| ![Tela de login](docs/screens/04-login/login.png) | ![Lista de viagens](docs/screens/08-trips/list.png) |
+| **Página da viagem** | **No celular** |
+| ![Página da viagem](docs/screens/08-trips/form.png) | ![Lista, sino e página da viagem no celular](docs/screens/08-trips/mobile.png) |
+
+**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
+
+## Tecnologias
+
+| Tecnologia | Para que serve |
+| ---------- | -------------- |
+| PHP 8.2 ou mais novo | Linguagem do servidor |
+| Laravel 12 | Framework, em modo monolítico, com telas em Blade |
+| Laravel Sanctum 4 | Tokens de acesso da API |
+| PostgreSQL 17 | Banco de dados, em um container do Docker |
+| Tailwind CSS 4 | Estilo das telas |
+| Alpine.js 3 | Menus, gavetas e máscaras dos campos |
+| Vite 7 | Build do CSS e do JavaScript |
+| PHPUnit 11 e Laravel Pint | Testes e estilo do código |
+| GitHub Actions | Roda testes, estilo e build em cada pull request |
+
+## Como executar
+
+### O que precisa estar instalado
+
+- **PHP 8.2 ou mais novo**, com a extensão `pdo_pgsql` ativa
+- **Composer 2**
+- **Node.js** 20.19 ou mais novo da linha 20, ou 22.12 em diante
+- **Docker**, aberto antes de começar
+
+### Instalação
+
+Os comandos são os mesmos no Linux, no Mac e no PowerShell do Windows.
+
+```bash
+git clone https://github.com/GuilhermeLambrecht/viagens-coinpel.git
+cd viagens-coinpel
+cp .env.example .env
+docker compose up -d --wait
+composer setup
+```
+
+O `docker compose` sobe o banco de dados. O `composer setup` instala as dependências, cria as tabelas e o primeiro administrador e gera o CSS e o JavaScript.
+
+### Dados de exemplo (opcional)
+
+O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 18 viagens, 5 pacotes e 7 contratos fictícios:
+
+```bash
+php artisan db:seed --class=DemoSeeder
+```
+
+Ele só funciona enquanto não houver nenhum cliente, veículo, motorista ou viagem.
+
+### Abrir o sistema
+
+```bash
+php artisan serve
+```
+
+O sistema abre em http://localhost:8000. Para parar o banco, `docker compose down`.
+
+## Primeiro acesso
+
+| E-mail | Senha provisória |
+| ------ | ---------------- |
+| `admin@example.com` | `provisoria123` |
+
+Ao entrar, o sistema pede uma nova senha, e nenhuma outra tela abre antes da troca. Estes dados vêm das linhas `ADMIN_*` do `.env` e podem ser mudados antes do `composer setup`.
+
+Os outros administradores são cadastrados pelo próprio sistema, clicando no nome no canto superior direito e em **Usuários**.
+
+## API
+
+| Endereço | O que faz |
+| -------- | --------- |
+| `POST /api/login` | Recebe `email` e `password` e devolve um token que vale por 24 horas |
+| `GET /api/trips` | Recebe o token e devolve todas as viagens |
+
+> **Antes de usar a API, entre no site e troque a senha provisória.** Até lá, ela responde com o erro 403.
+
+**No PowerShell:**
+
+```powershell
+$login = Invoke-RestMethod http://localhost:8000/api/login -Method Post -Body @{ email = 'admin@example.com'; password = 'SUA_SENHA' }
+$trips = Invoke-RestMethod http://localhost:8000/api/trips -Headers @{ Authorization = "Bearer $($login.token)" }
+$trips.data | ConvertTo-Json -Depth 5
+```
+
+**No Linux ou no Mac:**
+
+```bash
+curl http://localhost:8000/api/login -d 'email=admin@example.com' -d 'password=SUA_SENHA'
+curl http://localhost:8000/api/trips -H 'Authorization: Bearer TOKEN'
+```
+
+**Resposta de `GET /api/trips`:**
+
+```json
+{
+  "data": [
+    {
+      "id": 8,
+      "name": "ChocoFest",
+      "status": "in_progress",
+      "status_label": "Em andamento",
+      "rule": "tourism",
+      "rule_label": "Turismo",
+      "origin": "Pelotas",
+      "destination": "Gramado",
+      "departure_at": "2026-12-28T15:00:00-03:00",
+      "arrival_at": "2026-12-28T22:00:00-03:00",
+      "ticket_price": "40.00",
+      "vehicle": { "prefix": 202, "plate": "IVS-2622", "type": "Ônibus Rodoviário", "capacity": 46 },
+      "driver": { "name": "Carlos Vinícius" }
+    }
+  ]
+}
+```
+
+Os erros também vêm em JSON, com o motivo no campo `message`:
+
+| Código | Quando |
+| ------ | ------ |
+| 401 | Token ausente, errado ou vencido |
+| 403 | Usuário bloqueado ou com a senha provisória |
+| 422 | E-mail ou senha errados, ou campo vazio |
+| 429 | Mais de 5 tentativas erradas em 1 minuto |
+
+## Requisitos do teste
+
+| Requisito | Onde está |
+| --------- | --------- |
+| **RF01** Gerenciar viagens | Menu **Viagens**, com todos os campos do design e o horário de chegada |
+| **RF02** Gerenciar veículos | Menu **Veículos** |
+| **RF03** Gerenciar motoristas | Menu **Motoristas** |
+| **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
+| **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
+| **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, e **Estatísticas** resume as viagens de cada ano |
+| **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
+| **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
+| **RNF03** API REST com a lista de viagens | `GET /api/trips` |
+| **RNF05** PostgreSQL | `compose.yaml` |
+| **RNF06** Tailwind | `resources/css/app.css`, com as cores e fontes do Figma |
+| **RNF07** Responsivo | No celular, as tabelas viram cartões, e o menu abre por um botão |
+
+O documento do teste não tem RNF04.
+
+## Estrutura
+
+O projeto segue o MVC do Laravel. O código está em inglês, e os comentários, em português.
+
+```
+app/
+├── Enums/              Status, regra, tipo de veículo e outras listas fixas
+├── Http/
+│   ├── Controllers/    Um por módulo. Os da API ficam em Api/
+│   ├── Middleware/     Usuário bloqueado e senha provisória
+│   ├── Requests/       Validação e mensagens de cada formulário
+│   └── Resources/      Formato da viagem na API
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote e contrato
+├── Policies/           Quem pode bloquear, deletar e usar a API
+├── Rules/              Confere CPF e telefone
+└── Services/           Confere se o veículo e o motorista podem fazer a viagem
+database/
+├── migrations/         Tabelas
+└── seeders/            Primeiro administrador e dados de exemplo
+resources/
+├── css/app.css         Cores, fontes e sombras do Figma
+└── views/components/   Peças usadas em todas as telas
+routes/
+├── web.php             Endereços do site
+└── api.php             Endereços da API
+tests/Feature/          Testes por módulo
+```
+
+## Decisões
+
+- **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
+- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem ou pacote com contrato. O sistema avisa o motivo, e o banco também impede.
+- **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
+- **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
+- **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
+- **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
+- **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Feita a venda, só muda a situação: pendente, pago ou cancelado. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
+- **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
+- **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
+- **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
+- **A API exige um token,** porque o resto do sistema é fechado. Do motorista, ela mostra só o nome.
+- **Versão de celular:** o design só tem telas de computador, então a adaptação foi feita a partir dele.
+
+Os detalhes de cada módulo, com prints e motivos, estão nos [pull requests](https://github.com/GuilhermeLambrecht/viagens-coinpel/pulls?q=is%3Apr+is%3Amerged).
+
+### Fluxo de trabalho
+
+A `main` é a produção e a `homolog` é a homologação. Cada funcionalidade tem a própria branch e entra na `homolog` por pull request. As regras estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Testes
+
+```bash
+php artisan test
+```
+
+Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Para conferir o estilo do código, `php vendor/bin/pint --test`.
+
+## Problemas comuns
+
+| O que aparece | Como resolver |
+| ------------- | ------------- |
+| `could not find driver` | Ativar a extensão `pdo_pgsql` no `php.ini` |
+| A porta 5432 já está em uso | Trocar `DB_PORT` no `.env`, por exemplo para `5433`, e rodar `docker compose up -d --wait` de novo |
+| A porta 8000 já está em uso | `php artisan serve --port=8001` |
+| `npm` bloqueado no PowerShell | Usar `npm.cmd` no lugar de `npm` |
+| `Vite manifest not found` | `npm run build` |

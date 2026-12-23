@@ -22,6 +22,18 @@ enum TripStatus: string
     }
 
     /**
+     * Nome do grupo de viagens nas estatísticas.
+     */
+    public function pluralLabel(): string
+    {
+        return match ($this) {
+            self::InProgress => 'Em andamento',
+            self::Completed => 'Concluídas',
+            self::Canceled => 'Canceladas',
+        };
+    }
+
+    /**
      * Classe da cor de fundo no seletor de status.
      */
     public function color(): string
