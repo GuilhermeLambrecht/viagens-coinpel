@@ -188,6 +188,7 @@ tests/Feature/          Testes por módulo
 - **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem ou pacote com contrato. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
+- **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.

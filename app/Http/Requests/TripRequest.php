@@ -52,7 +52,7 @@ class TripRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->checkSchedule(...), $this->checkAvailability(...)];
+        return [$this->checkSchedule(...), $this->checkAvailability(...), $this->checkCompletion(...)];
     }
 
     private function checkSchedule(Validator $validator): void
@@ -82,6 +82,20 @@ class TripRequest extends FormRequest
 
         foreach (array_filter($problems) as $field => $problem) {
             $errors->add($field, $problem);
+        }
+    }
+
+    /**
+     * Uma viagem concluída deixa de contar como futura. Se ela ainda fosse sair, o limite de lugares não valeria mais.
+     */
+    private function checkCompletion(Validator $validator): void
+    {
+        if ($this->input('status') !== TripStatus::Completed->value || $validator->errors()->hasAny(['departure_date', 'departure_time'])) {
+            return;
+        }
+
+        if ($this->moment('departure')->isFuture()) {
+            $validator->errors()->add('status', 'A viagem só pode ser concluída depois da saída.');
         }
     }
 
