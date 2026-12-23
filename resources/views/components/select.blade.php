@@ -1,6 +1,9 @@
 @props(['name', 'label', 'options', 'value' => null, 'placeholder' => 'Selecione', 'size' => 'sm', 'compact' => false])
 
-{{-- Com :placeholder="false", a primeira opção já vem escolhida. O compact usa a seta pequena, para campos estreitos. --}}
+{{--
+    Com :placeholder="false", a primeira opção já vem escolhida. O compact usa a seta pequena, para campos estreitos.
+    Uma opção também pode ser um grupo: ['label' => ..., 'options' => [...]].
+--}}
 
 <x-field :$name :$label :$size>
     <div class="relative">
@@ -22,7 +25,15 @@
                 <option value="">{{ $placeholder }}</option>
             @endif
             @foreach ($options as $key => $text)
-                <option value="{{ $key }}" @selected((string) old($name, $value) === (string) $key)>{{ $text }}</option>
+                @if (is_array($text))
+                    <optgroup label="{{ $text['label'] }}">
+                        @foreach ($text['options'] as $groupKey => $groupText)
+                            <option value="{{ $groupKey }}" @selected((string) old($name, $value) === (string) $groupKey)>{{ $groupText }}</option>
+                        @endforeach
+                    </optgroup>
+                @else
+                    <option value="{{ $key }}" @selected((string) old($name, $value) === (string) $key)>{{ $text }}</option>
+                @endif
             @endforeach
         </select>
 

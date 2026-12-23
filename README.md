@@ -1,6 +1,6 @@
 # Viagens COINPEL
 
-Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viagens, pacotes, veículos, motoristas, clientes e os administradores que usam o sistema. Também tem uma API que lista as viagens em JSON.
+Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viagens, pacotes, veículos, motoristas, clientes, contratos e os administradores que usam o sistema. Também tem uma API que lista as viagens em JSON.
 
 Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática de Pelotas), seguindo o design do Figma fornecido.
 
@@ -51,7 +51,7 @@ O `docker compose` sobe o banco de dados. O `composer setup` instala as dependê
 
 ### Dados de exemplo (opcional)
 
-O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 18 viagens e 5 pacotes fictícios:
+O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 18 viagens, 5 pacotes e 7 contratos fictícios:
 
 ```bash
 php artisan db:seed --class=DemoSeeder
@@ -144,7 +144,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, e **Estatísticas** resume as viagens de cada ano. Contratos não tem tela no design e abre uma página "em construção" |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, e **Estatísticas** resume as viagens de cada ano |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -166,7 +166,7 @@ app/
 │   ├── Middleware/     Usuário bloqueado e senha provisória
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista, cliente, viagem e pacote
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote e contrato
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
 └── Services/           Confere se o veículo e o motorista podem fazer a viagem
@@ -185,12 +185,13 @@ tests/Feature/          Testes por módulo
 ## Decisões
 
 - **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
-- **Veículo ou motorista com viagem não pode ser deletado, nem viagem com pacote,** para não perder o histórico. O sistema avisa o motivo, e o banco também impede.
+- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem ou pacote com contrato. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Feita a venda, só muda a situação: pendente, pago ou cancelado. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.

@@ -56,6 +56,10 @@ class TripController extends Controller
     {
         $list = redirect()->route('trips.index', $request->query());
 
+        if ($trip->contracts()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem contratos e não pode ser deletada.");
+        }
+
         if ($trip->packages()->exists()) {
             return $list->with('error', "A viagem {$trip->name} tem pacotes cadastrados e não pode ser deletada.");
         }

@@ -27,12 +27,7 @@
         @foreach ($packages as $package)
             <x-table.row>
                 <x-table.cell label="Pacote">{{ $package->name }}</x-table.cell>
-                <x-table.cell label="Viagem">
-                    {{ $package->trip->name }}
-                    @if ($package->trip->status === App\Enums\TripStatus::Canceled)
-                        <x-tag>Cancelada</x-tag>
-                    @endif
-                </x-table.cell>
+                <x-table.cell label="Viagem"><x-trip-name :trip="$package->trip" /></x-table.cell>
                 <x-table.cell label="Saída">{{ $package->trip->departure_at->format('d/m/Y') }}</x-table.cell>
                 <x-table.cell label="Inclui">{{ $package->items->map->label()->join(', ') }}</x-table.cell>
                 <x-table.cell label="Valor">{{ $package->formattedPrice() }}</x-table.cell>

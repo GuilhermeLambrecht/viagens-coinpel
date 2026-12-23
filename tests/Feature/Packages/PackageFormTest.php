@@ -4,6 +4,7 @@ namespace Tests\Feature\Packages;
 
 use App\Enums\PackageItem;
 use App\Enums\TripStatus;
+use App\Models\Contract;
 use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
@@ -136,6 +137,32 @@ class PackageFormTest extends TestCase
 
         $this->assertSame('Nome certo', $package->refresh()->name);
         $this->assertTrue($package->trip->is($this->trip));
+    }
+
+    public function test_sold_package_keeps_its_trip_and_items(): void
+    {
+        $package = Package::factory()->for($this->trip)->has(Contract::factory()->for($this->trip))->create(['items' => [PackageItem::Guide]]);
+        $other = $this->tripLeavingAt('2026-12-30 08:00');
+
+        $this->get("/packages/{$package->id}/edit")->assertSee('Este pacote já tem contratos, então só o nome e o valor podem mudar.');
+        $this->put("/packages/{$package->id}", $this->validData(['trip_id' => $other->id]))->assertSessionHasNoErrors();
+
+        $package->refresh();
+
+        $this->assertSame('ChocoFest com hotel', $package->name);
+        $this->assertSame('1390.50', $package->price);
+        $this->assertTrue($package->trip->is($this->trip));
+        $this->assertSame([PackageItem::Guide], $package->items->all());
+    }
+
+    public function test_items_of_a_sold_package_stay_checked_after_an_error(): void
+    {
+        $package = Package::factory()->for($this->trip)->has(Contract::factory()->for($this->trip))->create(['items' => [PackageItem::Guide]]);
+
+        $response = $this->from("/packages/{$package->id}/edit")->followingRedirects()
+            ->put("/packages/{$package->id}", ['name' => '', 'price' => 'R$ 95,00']);
+
+        $this->assertSame(['guide'], $this->checkedItems($response->getContent()));
     }
 
     public function test_what_was_filled_in_comes_back_after_an_error(): void

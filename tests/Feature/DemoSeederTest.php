@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Trip;
@@ -25,6 +26,7 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseCount('drivers', 5);
         $this->assertDatabaseCount('trips', 18);
         $this->assertDatabaseCount('packages', 5);
+        $this->assertDatabaseCount('contracts', 7);
 
         $this->actingAs(User::factory()->create())->get('/trips')
             ->assertOk()
@@ -66,6 +68,10 @@ class DemoSeederTest extends TestCase
         foreach (Package::all() as $package) {
             $this->put("/packages/{$package->id}", $package->toArray())->assertSessionHasNoErrors();
         }
+
+        foreach (Contract::all() as $contract) {
+            $this->put("/contracts/{$contract->id}", $contract->toArray())->assertSessionHasNoErrors();
+        }
     }
 
     public function test_it_changes_nothing_when_there_are_records(): void
@@ -79,5 +85,6 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseEmpty('vehicles');
         $this->assertDatabaseEmpty('trips');
         $this->assertDatabaseEmpty('packages');
+        $this->assertDatabaseEmpty('contracts');
     }
 }

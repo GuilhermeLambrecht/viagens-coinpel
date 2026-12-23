@@ -1,0 +1,114 @@
+<?php
+
+namespace Tests\Feature\Contracts;
+
+use App\Enums\ContractStatus;
+use App\Enums\TripStatus;
+use App\Models\Client;
+use App\Models\Contract;
+use App\Models\Package;
+use App\Models\Trip;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class ContractListTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_list_shows_the_contract_and_the_actions(): void
+    {
+        $package = Package::factory()->for($this->trip('ChocoFest', '2026-12-28 08:00'))->create(['name' => 'ChocoFest com hotel']);
+
+        $this->contract('Ana Paula Martins', $package->trip, ['package_id' => $package->id, 'price' => 1390, 'status' => ContractStatus::Paid]);
+
+        $this->get('/contracts')->assertOk()->assertSeeInOrder([
+            'Adicionar contrato', 'Pesquisar contrato',
+            'Cliente', 'Viagem', 'Saída', 'Comprou', 'Valor', 'Situação',
+            'Ana Paula Martins', 'ChocoFest', '28/12/2026', 'ChocoFest com hotel', 'R$ 1.390,00', 'Pago', 'Editar contrato', 'Deletar contrato',
+        ]);
+    }
+
+    public function test_contracts_follow_the_order_of_the_trips_and_then_of_the_clients(): void
+    {
+        $december = $this->trip('ChocoFest', '2026-12-28 08:00');
+        $january = $this->trip('Beto Carrero', '2027-01-10 08:00');
+        $sameTime = $this->trip('Serra Gaúcha', '2027-01-10 08:00');
+
+        $this->contract('Zilda Reis', $december);
+        $this->contract('Bruno Silveira', $january);
+        $this->contract('Carla Nunes', $sameTime);
+        $this->contract('Ágata Souza', $january);
+
+        $this->get('/contracts')->assertSeeInOrder(['Carla Nunes', 'Ágata Souza', 'Bruno Silveira', 'Zilda Reis']);
+    }
+
+    #[TestWith(['agata'])]
+    #[TestWith(['missoes'])]
+    #[TestWith(['com guia'])]
+    public function test_search_finds_by_client_trip_or_package(string $search): void
+    {
+        $package = Package::factory()->for($this->trip('Missões'))->create(['name' => 'Ruínas com guia']);
+
+        $this->contract('Ágata Souza', $package->trip, ['package_id' => $package->id]);
+        $this->contract('Bruno Silveira', $this->trip('ChocoFest'));
+
+        $this->get("/contracts?search={$search}")->assertSee('Ágata Souza')->assertDontSee('Bruno Silveira');
+        $this->get('/contracts?search=avulsa')->assertSee('Bruno Silveira')->assertDontSee('Ágata Souza');
+    }
+
+    public function test_list_is_filtered_by_status_and_trip_status(): void
+    {
+        $canceledTrip = $this->trip('Fenadoce');
+        $canceledTrip->update(['status' => TripStatus::Canceled]);
+
+        $this->contract('Ana Martins', $this->trip('ChocoFest'), ['status' => ContractStatus::Paid]);
+        $this->contract('Bruno Silveira', $canceledTrip, ['status' => ContractStatus::Pending]);
+        $this->contract('Rosa Teixeira', $canceledTrip, ['status' => ContractStatus::Paid]);
+
+        $this->get('/contracts?status=paid')->assertSee('Ana Martins')->assertSee('Rosa Teixeira')->assertDontSee('Bruno Silveira');
+        $this->get('/contracts?status=paid&trip_status=canceled')->assertSee('Rosa Teixeira')->assertDontSee('Ana Martins')->assertDontSee('Bruno Silveira');
+        $this->get('/contracts?status=gratis')->assertRedirect('/contracts');
+    }
+
+    public function test_contract_of_a_canceled_trip_has_a_tag(): void
+    {
+        $trip = $this->trip('Fenadoce');
+        $this->contract('Rosa Teixeira', $trip);
+
+        // "Cancelada" também é uma opção do filtro, então o teste procura só na linha do contrato.
+        $row = '#Fenadoce\s+<span[^>]*>Cancelada</span>#';
+
+        $this->assertDoesNotMatchRegularExpression($row, $this->get('/contracts')->getContent());
+
+        $trip->update(['status' => TripStatus::Canceled]);
+
+        $this->assertMatchesRegularExpression($row, $this->get('/contracts')->getContent());
+    }
+
+    public function test_empty_list_shows_a_message(): void
+    {
+        $this->get('/contracts')->assertSee('Nenhum contrato encontrado.');
+    }
+
+    private function trip(string $name, string $departure = '2026-12-28 08:00'): Trip
+    {
+        return Trip::factory()->create(['name' => $name, 'departure_at' => $departure, 'arrival_at' => now()->parse($departure)->addHours(6)]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function contract(string $client, Trip $trip, array $attributes = []): Contract
+    {
+        return Contract::factory()->for(Client::factory()->state(['name' => $client]))->for($trip)->create($attributes);
+    }
+}
