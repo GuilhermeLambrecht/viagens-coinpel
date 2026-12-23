@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Http\Requests\Concerns\ValidatesPrice;
 use App\Models\Driver;
 use App\Models\Vehicle;
 use App\Services\TripAvailability;
@@ -15,16 +16,13 @@ use Illuminate\Validation\Validator;
 
 class TripRequest extends FormRequest
 {
+    use ValidatesPrice;
+
     private const SCHEDULE = ['departure_date', 'departure_time', 'arrival_date', 'arrival_time'];
 
     protected function prepareForValidation(): void
     {
-        $price = $this->input('ticket_price');
-
-        // Valor no formato brasileiro: "R$ 1.250,00" vira "1250.00".
-        if (is_string($price) && preg_match('/^(?:R\$)?\s*(\d{1,3}(?:\.\d{3})+|\d+)(,\d{1,2})?$/D', trim($price), $parts)) {
-            $this->merge(['ticket_price' => str_replace('.', '', $parts[1]).str_replace(',', '.', $parts[2] ?? '')]);
-        }
+        $this->readPrice('ticket_price');
     }
 
     /**
@@ -41,7 +39,7 @@ class TripRequest extends FormRequest
             'departure_time' => ['required', 'date_format:H:i'],
             'origin' => ['required', 'string', 'max:255'],
             'destination' => ['required', 'string', 'max:255'],
-            'ticket_price' => ['bail', 'required', 'decimal:0,2', 'between:0,99999.99'],
+            'ticket_price' => $this->priceRules(),
             'arrival_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:+5 years'],
             'arrival_time' => ['required', 'date_format:H:i'],
             'vehicle_id' => ['bail', 'required', 'integer', Rule::exists(Vehicle::class, 'id')],
@@ -115,8 +113,7 @@ class TripRequest extends FormRequest
             '*.date_format' => 'Informe um valor válido no campo :attribute.',
             'departure_date.after_or_equal' => 'Informe uma data a partir do ano 2000.',
             '*.before_or_equal' => 'Informe uma data de até 5 anos à frente.',
-            'ticket_price.decimal' => 'Informe um valor como R$ 40,00.',
-            'ticket_price.between' => 'O valor deve ficar entre R$ 0,00 e R$ 99.999,99.',
+            ...$this->priceMessages('ticket_price'),
         ];
     }
 

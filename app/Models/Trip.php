@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use HasFactory, Searchable;
+    use FormatsPrice, HasFactory, Searchable;
 
     /**
      * @var list<string>
@@ -120,12 +121,9 @@ class Trip extends Model
         $query->orderByDesc('departure_at')->orderByDesc('id');
     }
 
-    /**
-     * Valor da passagem no formato R$ 1.250,00.
-     */
     public function formattedTicketPrice(): ?string
     {
-        return $this->ticket_price === null ? null : 'R$ '.number_format((float) $this->ticket_price, 2, ',', '.');
+        return $this->formatPrice($this->ticket_price);
     }
 
     /**

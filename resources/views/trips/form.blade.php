@@ -55,7 +55,7 @@
                     <x-input size="lg" name="departure_time" label="Horário de Saída" type="time" :value="$trip->departure_at?->format('H:i')" required />
                     <x-input size="lg" name="origin" label="Origem" :value="$trip->origin" maxlength="255" autocomplete="off" required />
                     <x-input size="lg" name="destination" label="Destino" :value="$trip->destination" maxlength="255" autocomplete="off" required />
-                    <x-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" x-mask:dynamic="'R$ ' + $money($input, ',', '.')" placeholder="R$ 0,00" inputmode="decimal" autocomplete="off" required />
+                    <x-price-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" required />
                     <x-input size="lg" name="arrival_date" label="Data de chegada" type="date" :value="$trip->arrival_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
                     <x-input size="lg" name="arrival_time" label="Horário de chegada" type="time" :value="$trip->arrival_at?->format('H:i')" required />
                 </x-form-grid>
