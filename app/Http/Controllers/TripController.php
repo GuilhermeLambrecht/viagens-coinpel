@@ -23,8 +23,7 @@ class TripController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('rule'), fn ($query, $rule) => $query->where('rule', $rule))
-            ->orderByDesc('departure_at')
-            ->orderByDesc('id');
+            ->latestFirst();
 
         return view('trips.index', ['trips' => $this->paginate($query, 'trips.index')]);
     }
