@@ -20,7 +20,7 @@ class DemoSeederTest extends TestCase
 
         $this->assertDatabaseCount('vehicles', 5);
         $this->assertDatabaseCount('drivers', 5);
-        $this->assertDatabaseCount('trips', 12);
+        $this->assertDatabaseCount('trips', 18);
 
         $this->actingAs(User::factory()->create())->get('/trips')
             ->assertOk()

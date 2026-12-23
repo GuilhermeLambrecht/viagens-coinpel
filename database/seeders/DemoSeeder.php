@@ -76,6 +76,14 @@ class DemoSeeder extends Seeder
         $this->trip('Beto Carrero', TripRule::Tourism, 'Pelotas', 'Balneário Camboriú', $day(14, 20), 12, 250, 203, 'João Pedro Alves');
         $this->trip('Missões', TripRule::Tourism, 'Pelotas', 'São Miguel das Missões', $day(21, 22), 9, 180.5, 202, 'Ricardo Nunes');
         $this->trip('Fenadoce', TripRule::Tourism, 'São Lourenço do Sul', 'Pelotas', $day(30, 9), 1, 35, 204, 'Carlos Vinícius', TripStatus::Canceled);
+
+        // Viagens de meses anteriores, para as Estatísticas terem o que mostrar.
+        $this->trip('Rota dos Vinhedos', TripRule::Tourism, 'Pelotas', 'Bento Gonçalves', $day(-100, 6), 7, 150, 202, 'Carlos Vinícius', TripStatus::Completed);
+        $this->trip('Museu da PUCRS', TripRule::College, 'Pelotas', 'Porto Alegre', $day(-105, 7), 4, 60, 204, 'Ricardo Nunes', TripStatus::Completed);
+        $this->trip('Canela', TripRule::Tourism, 'Pelotas', 'Canela', $day(-135, 6), 7, 140, 202, 'Carlos Vinícius', TripStatus::Completed);
+        $this->trip('Estação do Taim', TripRule::College, 'Pelotas', 'Rio Grande', $day(-165, 8), 2, 30, 115, 'Amanda Ribeiro', TripStatus::Completed);
+        $this->trip('Centro de Jaguarão', TripRule::Tourism, 'Pelotas', 'Jaguarão', $day(-200, 8), 3, 45, 202, 'Carlos Vinícius', TripStatus::Completed);
+        $this->trip('Praia de Torres', TripRule::Tourism, 'Pelotas', 'Torres', $day(-290, 7), 7, 110, 203, 'João Pedro Alves', TripStatus::Completed);
     }
 
     /**
