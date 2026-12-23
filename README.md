@@ -22,6 +22,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 | PostgreSQL 17 | Banco de dados, em um container do Docker |
 | Tailwind CSS 4 | Estilo das telas |
 | Alpine.js 3 | Menus, gavetas e máscaras dos campos |
+| [ViaCEP](https://viacep.com.br) | Busca o endereço pelo CEP. É gratuito e não pede cadastro nem chave |
 | Vite 7 | Build do CSS e do JavaScript |
 | PHPUnit 11 e Laravel Pint | Testes e estilo do código |
 | GitHub Actions | Roda testes, estilo e build em cada pull request |
@@ -169,7 +170,7 @@ app/
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote e contrato
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Confere se o veículo e o motorista podem fazer a viagem
+└── Services/           Confere se o veículo e o motorista podem fazer a viagem e busca o endereço do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -307,6 +308,7 @@ erDiagram
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
+- **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
 - **A API exige um token,** porque o resto do sistema é fechado. Do motorista, ela mostra só o nome.
 - **Versão de celular:** o design só tem telas de computador, então a adaptação foi feita a partir dele.
