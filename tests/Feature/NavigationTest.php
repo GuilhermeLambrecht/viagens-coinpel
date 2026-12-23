@@ -69,6 +69,7 @@ class NavigationTest extends TestCase
     }
 
     #[TestWith(['/users/abc/edit'])]
+    #[TestWith(['/clients/abc/edit'])]
     #[TestWith(['/vehicles/abc/edit'])]
     #[TestWith(['/drivers/abc'])]
     #[TestWith(['/drivers/abc/photo'])]
@@ -80,6 +81,7 @@ class NavigationTest extends TestCase
     }
 
     #[TestWith(['/users'])]
+    #[TestWith(['/clients'])]
     #[TestWith(['/vehicles'])]
     #[TestWith(['/drivers'])]
     public function test_keyboard_does_not_reach_the_page_behind_an_open_drawer(string $path): void

@@ -5,9 +5,11 @@ namespace App\Http\Requests;
 use App\Enums\LicenseCategory;
 use App\Enums\State;
 use App\Http\Requests\Concerns\LowercasesEmail;
+use App\Http\Requests\Concerns\RemovesPunctuation;
 use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
 use App\Rules\Cpf;
+use App\Rules\Phone;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
@@ -16,17 +18,11 @@ use Illuminate\Validation\Rule;
 
 class DriverRequest extends FormRequest
 {
-    use LowercasesEmail, ValidatesPhoto;
+    use LowercasesEmail, RemovesPunctuation, ValidatesPhoto;
 
     protected function prepareForValidation(): void
     {
-        // Estes campos são aceitos com ou sem pontuação, e salvos só com os números.
-        foreach (['cpf', 'zip_code', 'phone'] as $field) {
-            if (is_string($this->input($field))) {
-                $this->merge([$field => preg_replace('/[\s().-]/', '', $this->input($field))]);
-            }
-        }
-
+        $this->removePunctuation('cpf', 'zip_code', 'phone');
         $this->lowercaseEmail();
     }
 
@@ -51,8 +47,7 @@ class DriverRequest extends FormRequest
             'state' => ['required', Rule::enum(State::class)],
 
             'email' => ['required', 'string', 'email', 'max:255', $uniqueDriver()],
-            // DDD e número: celular com nove dígitos ou fixo com oito.
-            'phone' => ['bail', 'required', 'string', 'regex:/^[1-9]{2}(9\d{8}|[2-5]\d{7})$/D'],
+            'phone' => ['bail', 'required', new Phone],
 
             'has_license' => ['required', 'boolean'],
             'license_category' => ['exclude_unless:has_license,1', 'required', Rule::enum(LicenseCategory::class)],
@@ -110,7 +105,6 @@ class DriverRequest extends FormRequest
             'birth_date.after' => 'Informe uma data de nascimento válida.',
             'birth_date.before_or_equal' => 'O motorista precisa ter pelo menos 18 anos.',
             'zip_code.digits' => 'Informe um CEP com 8 números.',
-            'phone.regex' => 'Informe um telefone com DDD, como (53) 984492078.',
             'license_number.digits' => 'Informe os 11 números da CNH.',
             'license_expiry.date_format' => 'Informe o mês e o ano, como 08/30.',
             ...$this->photoMessages(),

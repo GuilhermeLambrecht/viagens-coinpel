@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Client;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
@@ -18,6 +19,7 @@ class DemoSeederTest extends TestCase
     {
         $this->seed(DemoSeeder::class);
 
+        $this->assertDatabaseCount('clients', 6);
         $this->assertDatabaseCount('vehicles', 5);
         $this->assertDatabaseCount('drivers', 5);
         $this->assertDatabaseCount('trips', 18);
@@ -31,6 +33,10 @@ class DemoSeederTest extends TestCase
     {
         $this->seed(DemoSeeder::class);
         $this->actingAs(User::factory()->create());
+
+        foreach (Client::all() as $client) {
+            $this->put("/clients/{$client->id}", $client->toArray())->assertSessionHasNoErrors();
+        }
 
         foreach (Vehicle::all() as $vehicle) {
             $this->put("/vehicles/{$vehicle->id}", $vehicle->toArray())->assertSessionHasNoErrors();
@@ -63,6 +69,7 @@ class DemoSeederTest extends TestCase
         $this->seed(DemoSeeder::class);
 
         $this->assertDatabaseCount('drivers', 1);
+        $this->assertDatabaseEmpty('clients');
         $this->assertDatabaseEmpty('vehicles');
         $this->assertDatabaseEmpty('trips');
     }

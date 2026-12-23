@@ -1,6 +1,6 @@
 # Viagens COINPEL
 
-Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viagens, veículos, motoristas e os administradores que usam o sistema. Também tem uma API que lista as viagens em JSON.
+Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viagens, veículos, motoristas, clientes e os administradores que usam o sistema. Também tem uma API que lista as viagens em JSON.
 
 Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática de Pelotas), seguindo o design do Figma fornecido.
 
@@ -51,13 +51,13 @@ O `docker compose` sobe o banco de dados. O `composer setup` instala as dependê
 
 ### Dados de exemplo (opcional)
 
-O sistema começa com as listas vazias. Este comando cadastra 5 veículos, 5 motoristas e 18 viagens fictícias:
+O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas e 18 viagens fictícias:
 
 ```bash
 php artisan db:seed --class=DemoSeeder
 ```
 
-Ele só funciona enquanto não houver nenhum veículo, motorista ou viagem.
+Ele só funciona enquanto não houver nenhum cliente, veículo, motorista ou viagem.
 
 ### Abrir o sistema
 
@@ -144,7 +144,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Estatísticas** resume as viagens de cada ano. Clientes, Contratos e Pacotes não têm tela no design e abrem uma página "em construção" |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, e **Estatísticas** resume as viagens de cada ano. Contratos e Pacotes não têm tela no design e abrem uma página "em construção" |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -166,8 +166,9 @@ app/
 │   ├── Middleware/     Usuário bloqueado e senha provisória
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista e viagem
+├── Models/             Usuário, veículo, motorista, cliente e viagem
 ├── Policies/           Quem pode bloquear, deletar e usar a API
+├── Rules/              Confere CPF e telefone
 └── Services/           Confere se o veículo e o motorista podem fazer a viagem
 database/
 ├── migrations/         Tabelas
@@ -188,6 +189,7 @@ tests/Feature/          Testes por módulo
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
+- **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
