@@ -6,6 +6,10 @@
     class="invisible fixed inset-y-0 left-0 z-30 w-[188px] -translate-x-full overflow-y-auto bg-primary pt-[22px] transition-[translate,visibility] lg:visible lg:translate-x-0"
     :class="menuOpen && 'visible! translate-x-0!'"
 >
+    <button type="button" class="absolute top-2 right-2 text-menu-text lg:hidden" aria-label="Fechar menu" @click="menuOpen = false">
+        <x-icon.close class="size-[21px]" />
+    </button>
+
     <img src="{{ asset('images/coinpel-white.png') }}" alt="COINPEL" width="124" height="82" class="ml-[34px]">
 
     <nav class="mt-[31px] flex flex-col gap-[25px] pb-6" aria-label="Menu principal">

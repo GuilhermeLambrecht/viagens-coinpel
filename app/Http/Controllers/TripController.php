@@ -25,7 +25,10 @@ class TripController extends Controller
             ->when($request->validated('rule'), fn ($query, $rule) => $query->where('rule', $rule))
             ->latestFirst();
 
-        return view('trips.index', ['trips' => $this->paginate($query, 'trips.index')]);
+        return view('trips.index', [
+            'trips' => $this->paginate($query, 'trips.index'),
+            'activeFilters' => $request->activeFilters(),
+        ]);
     }
 
     public function create(): View

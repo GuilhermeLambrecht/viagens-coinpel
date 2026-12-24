@@ -69,6 +69,14 @@ class Vehicle extends Model
         return preg_replace('/^([A-Z]{3})(\d{4})$/', '$1-$2', (string) $this->plate);
     }
 
+    /**
+     * Para a janela de exclusão, com o prefixo e a placa que aparecem na lista.
+     */
+    public function description(): string
+    {
+        return "{$this->name} (prefixo {$this->prefix}, placa {$this->formattedPlate()})";
+    }
+
     public function activityName(): string
     {
         return "o veículo {$this->prefix}";

@@ -146,6 +146,6 @@ class Driver extends Model
      */
     protected function searchableColumns(): array
     {
-        return ['name', 'email', 'registration_number', ...$this->searchableCpf()];
+        return ['name', 'email', 'registration_number', ...self::searchableCpf()];
     }
 }

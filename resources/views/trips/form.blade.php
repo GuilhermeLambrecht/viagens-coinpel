@@ -103,7 +103,7 @@
         </div>
 
         <div class="mt-auto flex flex-col gap-[15px] px-4 pt-10 pb-5 sm:flex-row sm:gap-5 lg:px-[30px]">
-            <x-button type="submit" class="sm:w-[330px]">{{ $trip->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
+            <x-button type="submit" class="sm:w-[330px]" data-busy="Salvando…">{{ $trip->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
             <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]">Cancelar</x-button>
         </div>
 
@@ -113,7 +113,7 @@
 
                 <x-slot:actions>
                     <x-button variant="outline" @click="$el.closest('dialog').close()" autofocus>Cancelar</x-button>
-                    <x-button type="submit" name="confirmed" value="1">Salvar</x-button>
+                    <x-button type="submit" name="confirmed" value="1" data-busy="Salvando…">Salvar</x-button>
                 </x-slot:actions>
             </x-dialog>
         @enderror

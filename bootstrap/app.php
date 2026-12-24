@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RestoreExpiredForm;
 use App\Http\Middleware\SaveOneAtATime;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -27,8 +28,25 @@ return Application::configure(basePath: dirname(__DIR__))
             ? response()->json(['message' => __('auth.token')], 401)
             : null);
 
-        // Só a mensagem. Com APP_DEBUG ligado, o Laravel juntaria centenas de linhas de detalhes internos.
-        $exceptions->render(fn (HttpExceptionInterface $exception, Request $request) => $request->is('api/*')
-            ? response()->json(['message' => $exception->getMessage()], $exception->getStatusCode(), $exception->getHeaders())
+        $exceptions->render(fn (HttpExceptionInterface $exception, Request $request) => $exception->getStatusCode() === 419
+            ? RestoreExpiredForm::keep($request)
             : null);
+
+        // Depois de um erro, o que volta para a tela é só o que a pessoa preencheu.
+        $exceptions->dontFlash(['_token', '_method']);
+
+        // Só a mensagem. Com APP_DEBUG ligado, o Laravel juntaria centenas de linhas de detalhes internos.
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $message = match ($exception->getStatusCode()) {
+                404 => 'Este endereço não existe na API.',
+                405 => 'Este endereço não aceita o método '.$request->method().'.',
+                default => $exception->getMessage(),
+            };
+
+            return response()->json(['message' => $message], $exception->getStatusCode(), $exception->getHeaders());
+        });
     })->create();

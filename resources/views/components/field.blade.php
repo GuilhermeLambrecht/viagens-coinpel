@@ -16,6 +16,6 @@
     {{ $slot }}
 
     @error($name)
-        <p id="{{ $name }}-error" class="text-sm text-danger">{{ $message }}</p>
+        <p id="{{ $name }}-error" class="text-sm text-error">{{ $message }}</p>
     @enderror
 </div>

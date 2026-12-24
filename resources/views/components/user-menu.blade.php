@@ -2,13 +2,13 @@
     $name = auth()->user()->name;
 @endphp
 
-<x-dropdown {{ $attributes->class('relative') }}>
+<x-dropdown {{ $attributes->class('relative min-w-0') }}>
     <x-slot:trigger>
-        <button type="button" class="flex items-start gap-[19px] text-left leading-[19px]" x-bind="toggle">
-            <x-avatar :$name class="size-[51px]" />
+        <button type="button" class="flex max-w-full items-start gap-[19px] text-left leading-[19px]" x-bind="toggle">
+            <x-avatar :$name class="size-[51px] shrink-0" />
 
-            <span class="pt-[5px]">
-                <span class="block font-bold">{{ $name }}</span>
+            <span class="min-w-0 pt-[5px]">
+                <span class="block truncate font-bold lg:max-w-[260px]" title="{{ $name }}">{{ $name }}</span>
                 <span class="mt-[3px] block text-muted">Administrador</span>
             </span>
         </button>

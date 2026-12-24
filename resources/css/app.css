@@ -26,6 +26,7 @@
     --color-success: #6fcf97; /* viagem concluída */
     --color-warning: #f2c94c; /* Yellow: viagem em andamento */
     --color-danger: #eb5757; /* viagem cancelada */
+    --color-error: #c62828; /* mensagens de erro: o vermelho do Figma, mais escuro para dar leitura */
 
     --radius-field: 5px; /* campos e botões */
 

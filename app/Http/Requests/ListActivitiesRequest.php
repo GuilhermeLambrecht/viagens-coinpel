@@ -20,19 +20,4 @@ class ListActivitiesRequest extends ListRequest
             'until' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
         ];
     }
-
-    /**
-     * Palavras da busca. Cada uma pode estar em uma coluna, como em "maria chocofest".
-     *
-     * @return list<string>
-     */
-    public function words(): array
-    {
-        return array_values(array_filter(explode(' ', (string) $this->validated('search')), filled(...)));
-    }
-
-    public function isFiltering(): bool
-    {
-        return array_filter($this->validated(), filled(...)) !== [];
-    }
 }

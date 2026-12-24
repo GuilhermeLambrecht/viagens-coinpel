@@ -39,6 +39,7 @@ class LocalizationTest extends TestCase
     {
         Route::get('/error', fn () => abort($status));
 
-        $this->get('/error')->assertStatus($status)->assertSee($message);
+        $this->get('/error')->assertStatus($status)
+            ->assertSeeInOrder(['alt="COINPEL"', "Erro {$status}", $message, 'href="'.url('/').'"', 'Ir para o início'], false);
     }
 }

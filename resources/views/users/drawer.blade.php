@@ -14,6 +14,9 @@
         :placeholder="$user->exists ? 'Em branco, mantém a senha atual' : null"
         :required="! $user->exists"
     />
+    @if (session()->hasOldInput() && ! $errors->has('password'))
+        <p class="text-sm leading-4 text-muted">Se tinha digitado uma senha, digite de novo.</p>
+    @endif
     @if ($isOwnAccount)
         <x-input name="current_password" label="Senha atual" type="password" autocomplete="current-password" placeholder="Para mudar e-mail ou senha" />
     @endif

@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Clientes">
     <x-slot:toolbar>
-        <x-toolbar :action="route('clients.index')" :add-url="route('clients.create', $query)" add-label="Adicionar cliente" search-label="Pesquisar cliente">
+        <x-toolbar :action="route('clients.index')" :$activeFilters :add-url="route('clients.create', $query)" add-label="Adicionar cliente" search-label="Pesquisar cliente">
             <x-slot:filters>
                 <x-toolbar.filter name="city" label="Cidade" :options="$cities" placeholder="Todas" />
                 <x-toolbar.filter name="state" label="Estado" :options="App\Enums\State::options()" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Clientes</h1>
+
+    <x-search-summary :$activeFilters :total="$clients->total()" one="cliente encontrado" many="clientes encontrados" :clear-url="route('clients.index')" />
 
     <x-table>
         <x-slot:head>

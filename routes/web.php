@@ -16,6 +16,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\ZipCodeController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
+use App\Http\Middleware\RestoreExpiredForm;
 use App\Http\Middleware\SaveOneAtATime;
 use Illuminate\Support\Facades\Route;
 
@@ -32,7 +33,7 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
     Route::get('first-access', [FirstAccessController::class, 'edit'])->name('first-access.edit');
     Route::put('first-access', [FirstAccessController::class, 'update'])->name('first-access.update');
 
-    Route::middleware(EnsurePasswordIsChanged::class)->group(function () {
+    Route::middleware([EnsurePasswordIsChanged::class, RestoreExpiredForm::class])->group(function () {
         Route::redirect('/', '/trips');
 
         Route::resource('users', UserController::class)->except('show');

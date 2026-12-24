@@ -13,8 +13,8 @@
         <section class="mb-1.5">
             <h3 class="leading-[19px] font-medium">Foto de perfil</h3>
 
-            {{-- A foto é enviada assim que é escolhida. --}}
-            <form method="POST" action="{{ route('drivers.photo.update', ['driver' => $driver] + $query) }}" enctype="multipart/form-data" class="mt-3 flex justify-center">
+            {{-- A foto é enviada assim que é escolhida, então não há o que perder ao fechar a gaveta. --}}
+            <form method="POST" action="{{ route('drivers.photo.update', ['driver' => $driver] + $query) }}" enctype="multipart/form-data" class="mt-3 flex justify-center" @input.stop>
                 @csrf
                 @method('PUT')
 
@@ -24,7 +24,7 @@
                     <span class="text-sm leading-4 font-medium text-primary underline">Atualizar foto</span>
 
                     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-describedby="photo-error" @change="choose($el) && $el.form.submit()">
-                    <span id="photo-error" role="alert" class="text-sm text-danger empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
+                    <span id="photo-error" role="alert" class="text-sm text-error empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
                 </label>
             </form>
         </section>

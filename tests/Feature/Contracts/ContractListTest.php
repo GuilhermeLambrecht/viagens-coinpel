@@ -54,12 +54,16 @@ class ContractListTest extends TestCase
     #[TestWith(['agata'])]
     #[TestWith(['missoes'])]
     #[TestWith(['com guia'])]
-    public function test_search_finds_by_client_trip_or_package(string $search): void
+    #[TestWith(['agata missoes'])]
+    #[TestWith(['04824710006'])]
+    #[TestWith(['048.247.100-06'])]
+    public function test_search_finds_by_client_cpf_trip_or_package(string $search): void
     {
         $package = Package::factory()->for($this->trip('Missões'))->create(['name' => 'Ruínas com guia']);
 
         $this->contract('Ágata Souza', $package->trip, ['package_id' => $package->id]);
         $this->contract('Bruno Silveira', $this->trip('ChocoFest'));
+        Client::where('name', 'Ágata Souza')->update(['cpf' => '04824710006']);
 
         $this->get("/contracts?search={$search}")->assertSee('Ágata Souza')->assertDontSee('Bruno Silveira');
         $this->get('/contracts?search=avulsa')->assertSee('Bruno Silveira')->assertDontSee('Ágata Souza');

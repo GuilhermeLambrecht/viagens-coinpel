@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Contratos">
     <x-slot:toolbar>
-        <x-toolbar :action="route('contracts.index')" :add-url="route('contracts.create', $query)" add-label="Adicionar contrato" search-label="Pesquisar contrato">
+        <x-toolbar :action="route('contracts.index')" :$activeFilters :add-url="route('contracts.create', $query)" add-label="Adicionar contrato" search-label="Pesquisar contrato">
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Situação" placeholder="Todas" :options="App\Enums\ContractStatus::options()" />
                 <x-toolbar.filter name="trip_status" label="Status da viagem" :options="App\Enums\TripStatus::options()" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Contratos</h1>
+
+    <x-search-summary :$activeFilters :total="$contracts->total()" one="contrato encontrado" many="contratos encontrados" :clear-url="route('contracts.index')" />
 
     <x-table>
         <x-slot:head>

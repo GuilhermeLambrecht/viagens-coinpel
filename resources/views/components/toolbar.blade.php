@@ -1,4 +1,4 @@
-@props(['action', 'searchLabel', 'addUrl' => null, 'addLabel' => null, 'filters' => null])
+@props(['action', 'searchLabel', 'addUrl' => null, 'addLabel' => null, 'filters' => null, 'activeFilters' => []])
 
 {{-- Barra das listagens: adicionar, filtrar e pesquisar. Busca e filtros vão juntos na mesma consulta. --}}
 <form method="GET" action="{{ $action }}" class="flex flex-wrap gap-[15px] lg:flex-nowrap">
@@ -7,9 +7,16 @@
     @endif
 
     @if ($filters)
-        <x-dropdown class="relative">
+        {{-- Encolhe em telas muito estreitas, para o botão e o painel não saírem da tela. --}}
+        <x-dropdown class="relative max-w-28 grow">
             <x-slot:trigger>
-                <x-button variant="light" class="w-28 font-medium" x-bind="toggle">Filtrar</x-button>
+                <x-button variant="light" class="w-full font-medium" x-bind="toggle">
+                    Filtrar
+                    @if (Arr::except($activeFilters, 'search'))
+                        <span class="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-danger"></span>
+                        <span class="sr-only">(filtro ligado)</span>
+                    @endif
+                </x-button>
             </x-slot:trigger>
 
             <x-slot:panel @class([

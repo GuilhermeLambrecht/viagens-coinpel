@@ -20,6 +20,7 @@ class ActivityController extends Controller
     public function __invoke(ListActivitiesRequest $request): View
     {
         $query = Activity::query()
+            ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('user'), fn ($query, $user) => $query->where('user_id', $user))
             ->when($request->validated('action'), fn ($query, $action) => $query->where('action', $action))
             ->when($request->validated('module'), fn ($query, $module) => $query->where('module', $module))
@@ -27,14 +28,10 @@ class ActivityController extends Controller
             ->when($request->validated('until'), fn ($query, $day) => $query->where('created_at', '<', Carbon::parse($day)->addDay()))
             ->orderByDesc('id');
 
-        foreach ($request->words() as $word) {
-            $query->search($word);
-        }
-
         return view('activities.index', [
             'activities' => $this->paginate($query, 'activities.index', self::PER_PAGE),
             'users' => $this->users(),
-            'isFiltering' => $request->isFiltering(),
+            'activeFilters' => $request->activeFilters(),
         ]);
     }
 

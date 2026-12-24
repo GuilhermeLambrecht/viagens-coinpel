@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -22,4 +23,24 @@ abstract class ListRequest extends FormRequest
      * @return array<string, list<mixed>>
      */
     abstract protected function filters(): array;
+
+    /**
+     * A busca e os filtros que estão ligados.
+     *
+     * @return array<string, mixed>
+     */
+    public function activeFilters(): array
+    {
+        return array_filter($this->validated(), filled(...));
+    }
+
+    /**
+     * Sem o aviso, a lista voltaria completa e a pessoa acharia que o filtro funcionou.
+     */
+    protected function failedValidation(Validator $validator): void
+    {
+        $this->session()->flash('error', 'Busca ou filtro inválido. A lista mostra tudo.');
+
+        parent::failedValidation($validator);
+    }
 }

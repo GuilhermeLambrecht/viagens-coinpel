@@ -27,7 +27,7 @@
 
         <x-drawer.footer>
             @if ($editable)
-                <x-button type="submit">{{ $record->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
+                <x-button type="submit" data-busy="Salvando…">{{ $record->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
             @endif
             <x-button variant="outline" :href="$listUrl">{{ $editable ? 'Cancelar' : 'Voltar' }}</x-button>
         </x-drawer.footer>

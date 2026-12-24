@@ -63,6 +63,15 @@ class DriverFormTest extends TestCase
         $this->assertSame('2028-02-29', Driver::sole()->license_expires_at->toDateString());
     }
 
+    public function test_license_year_can_have_four_digits(): void
+    {
+        $this->post('/drivers', $this->validData(['license_expiry' => '08/2029']))->assertSessionHasNoErrors();
+
+        $this->assertSame('2029-08-31', Driver::sole()->license_expires_at->toDateString());
+
+        $this->post('/drivers', $this->validData(['license_expiry' => '08/1929']))->assertSessionHasErrors('license_expiry');
+    }
+
     public function test_all_fields_are_required(): void
     {
         $this->post('/drivers', ['has_license' => '1'])->assertSessionHasErrors([

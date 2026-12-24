@@ -92,13 +92,13 @@ class TripListTest extends TestCase
         $this->withToken($token)->get('/api/trips')->assertForbidden()->assertExactJson(['message' => $message]);
     }
 
-    #[TestWith(['/api/unknown', 404])]
-    #[TestWith(['/api/login', 405])]
-    public function test_errors_are_short_json_even_in_debug_mode(string $path, int $status): void
+    #[TestWith(['/api/unknown', 404, 'Este endereço não existe na API.'])]
+    #[TestWith(['/api/login', 405, 'Este endereço não aceita o método GET.'])]
+    public function test_errors_are_short_json_even_in_debug_mode(string $path, int $status, string $message): void
     {
         config(['app.debug' => true]);
 
-        $this->get($path)->assertStatus($status)->assertJsonStructure(['message'])->assertJsonCount(1);
+        $this->get($path)->assertStatus($status)->assertExactJson(['message' => $message]);
     }
 
     private function token(?User $user = null): string
