@@ -2,6 +2,7 @@ import mask from '@alpinejs/mask';
 import Alpine from 'alpinejs';
 import photoPicker from './photo-picker';
 import preventDoubleSubmit from './prevent-double-submit';
+import priceInput from './price-input';
 import tripForm from './trip-form';
 import zipCode from './zip-code';
 
@@ -9,6 +10,7 @@ window.Alpine = Alpine;
 
 Alpine.plugin(mask);
 Alpine.data('photoPicker', photoPicker);
+Alpine.data('priceInput', priceInput);
 Alpine.data('tripForm', tripForm);
 Alpine.data('zipCode', zipCode);
 
