@@ -30,6 +30,17 @@ class DriverRequest extends FormRequest
     {
         $this->removePunctuation('cpf', 'zip_code', 'phone');
         $this->lowercaseEmail();
+        $this->shortenLicenseYear();
+    }
+
+    /**
+     * A validade "08/2029" é a mesma que "08/29".
+     */
+    private function shortenLicenseYear(): void
+    {
+        if (is_string($expiry = $this->input('license_expiry'))) {
+            $this->merge(['license_expiry' => preg_replace('#^(\d{2})/20(\d{2})$#', '$1/$2', $expiry)]);
+        }
     }
 
     /**

@@ -65,7 +65,7 @@
 
                 <div class="grid grid-cols-2 gap-5">
                     <x-input name="license_number" label="Número da CNH" :value="$driver->license_number" x-mask="99999999999" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
-                    <x-input name="license_expiry" label="Validade" :value="$driver->license_expires_at?->format('m/y')" x-mask="99/99" placeholder="MM/AA" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
+                    <x-input name="license_expiry" label="Validade" :value="$driver->license_expires_at?->format('m/y')" x-mask:dynamic="$input.length > 5 ? '99/9999' : '99/99'" placeholder="MM/AA" inputmode="numeric" autocomplete="off" required ::disabled="hasLicense === '0'" />
                 </div>
             </x-drawer.section>
 
