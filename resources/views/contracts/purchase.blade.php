@@ -31,7 +31,7 @@
 
 {{-- Fechado, o campo não mostra o nome do grupo. Por isso a viagem escolhida aparece embaixo. --}}
 <div x-data="{
-    purchase: {{ Js::from((string) old('purchase')) }},
+    purchase: {{ Js::from((string) old('purchase', $purchase)) }},
     trips: {{ Js::from($names) }},
     prices: {{ Js::from($prices) }},
     get trip() { return this.trips[this.purchase.split('-')[0]] },
@@ -40,8 +40,10 @@
         name="purchase"
         label="Passagem ou pacote"
         :options="$options"
+        :value="$purchase"
         :placeholder="$trips->isEmpty() ? 'Nenhuma viagem disponível' : 'Selecione'"
         required
+        :autofocus="$client !== null"
         @change="purchase = $el.value"
     />
     <input type="hidden" name="seen_price" :value="prices[purchase]">

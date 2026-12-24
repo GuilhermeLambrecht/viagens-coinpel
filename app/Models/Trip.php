@@ -109,6 +109,14 @@ class Trip extends Model
     }
 
     /**
+     * Em uma lista de viagens, vale o mesmo cuidado do seatsLeft().
+     */
+    public function isForSale(): bool
+    {
+        return $this->status === TripStatus::InProgress && $this->departure_at->gte(now()) && $this->seatsLeft() > 0;
+    }
+
+    /**
      * Viagens que ainda vão acontecer.
      *
      * @param  Builder<Trip>  $query

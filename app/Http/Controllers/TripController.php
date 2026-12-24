@@ -20,6 +20,7 @@ class TripController extends Controller
     {
         $query = Trip::query()
             ->with(['vehicle', 'driver'])
+            ->withCount('soldSeats')
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('rule'), fn ($query, $rule) => $query->where('rule', $rule))

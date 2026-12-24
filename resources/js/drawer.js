@@ -5,7 +5,8 @@ export default (closeUrl, hasChanges) => ({
     hasChanges,
 
     init() {
-        this.$root.querySelector('[aria-invalid=true]')?.focus();
+        // Espera os campos que começam escondidos, como os de um cliente novo na venda.
+        this.$nextTick(() => this.$root.querySelector('[aria-invalid=true]')?.focus());
     },
 
     closeOnEscape(event) {

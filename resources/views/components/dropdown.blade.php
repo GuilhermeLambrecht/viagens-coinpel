@@ -9,7 +9,8 @@
 >
     {{ $trigger }}
 
-    <div x-show="open" x-cloak {{ $panel->attributes }}>
+    {{-- Na última linha de uma lista, o painel abriria para fora da tela. O x-show só mostra o painel no próximo quadro. --}}
+    <div x-show="open" x-cloak x-effect="open && requestAnimationFrame(() => $el.scrollIntoView({ block: 'nearest' }))" {{ $panel->attributes }}>
         {{ $panel }}
     </div>
 </div>

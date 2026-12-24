@@ -1,5 +1,6 @@
 import mask from '@alpinejs/mask';
 import Alpine from 'alpinejs';
+import clientPicker from './client-picker';
 import drawer from './drawer';
 import photoPicker from './photo-picker';
 import preventDoubleSubmit from './prevent-double-submit';
@@ -10,6 +11,7 @@ import zipCode from './zip-code';
 window.Alpine = Alpine;
 
 Alpine.plugin(mask);
+Alpine.data('clientPicker', clientPicker);
 Alpine.data('drawer', drawer);
 Alpine.data('photoPicker', photoPicker);
 Alpine.data('priceInput', priceInput);

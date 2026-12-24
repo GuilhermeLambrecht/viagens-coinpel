@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ContractStatus;
+use App\Http\Requests\Concerns\ValidatesClient;
 use App\Models\Client;
 use App\Services\SeatSale;
 use Closure;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Validator;
 
 class ContractRequest extends FormRequest
 {
+    use ValidatesClient;
+
     private ?SeatSale $sale = null;
 
     /**
@@ -25,11 +28,19 @@ class ContractRequest extends FormRequest
         }
 
         return [
-            'client_id' => ['bail', 'required', 'integer', Rule::exists(Client::class, 'id')],
+            ...$this->hasNewClient() ? $this->clientRules() : ['client_id' => ['bail', 'required', 'integer', Rule::exists(Client::class, 'id')]],
             'purchase' => ['bail', 'required', 'regex:/^[0-9]{1,18}(-[0-9]{1,18})?$/D', $this->isForSale(...)],
             'seen_price' => ['nullable', 'string'],
             'status' => ['required', Rule::enum(ContractStatus::class)->except(ContractStatus::Canceled)],
         ];
+    }
+
+    /**
+     * Quem ainda não tem cadastro pode ser cadastrado junto com a venda.
+     */
+    public function hasNewClient(): bool
+    {
+        return $this->boolean('new_client');
     }
 
     /**
@@ -65,11 +76,21 @@ class ContractRequest extends FormRequest
             return;
         }
 
-        if ($problem = $this->sale->clientProblem($this->integer('client_id'))) {
+        if (! $this->hasNewClient() && $problem = $this->sale->clientProblem($this->integer('client_id'))) {
             $validator->errors()->add('client_id', $problem);
         } elseif ($problem = $this->sale->seatsProblem() ?? $this->sale->priceProblem($this->input('seen_price'))) {
             $validator->errors()->add('purchase', $problem);
         }
+    }
+
+    /**
+     * Quem vai viajar. Se a venda não for salva, o cliente novo também não é.
+     */
+    public function client(): Client
+    {
+        return $this->hasNewClient()
+            ? Client::create($this->safe()->only(array_keys($this->clientRules())))
+            : Client::findOrFail($this->validated('client_id'));
     }
 
     /**
@@ -79,7 +100,7 @@ class ContractRequest extends FormRequest
      */
     public function contractData(): array
     {
-        return [...$this->safe()->only(['client_id', 'status']), ...$this->sale->contractData()];
+        return [...$this->safe()->only('status'), ...$this->sale->contractData()];
     }
 
     /**
@@ -87,7 +108,10 @@ class ContractRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['purchase.regex' => 'Escolha uma opção válida no campo :attribute.'];
+        return [
+            'client_id.required' => 'Escolha um cliente da lista.',
+            'purchase.regex' => 'Escolha uma opção válida no campo :attribute.',
+        ];
     }
 
     /**
@@ -96,6 +120,7 @@ class ContractRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            ...$this->clientAttributes(),
             'client_id' => 'cliente',
             'purchase' => 'passagem ou pacote',
             'status' => 'situação',
