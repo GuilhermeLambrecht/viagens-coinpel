@@ -74,7 +74,7 @@ O sistema abre em http://localhost:8000. Para parar o banco, `docker compose dow
 | ------ | ---------------- |
 | `admin@example.com` | `provisoria123` |
 
-Ao entrar, o sistema pede uma nova senha, e nenhuma outra tela abre antes da troca. Estes dados vêm das linhas `ADMIN_*` do `.env` e podem ser mudados antes do `composer setup`.
+Ao entrar, o sistema pede uma nova senha, com pelo menos 8 caracteres, uma letra e um número. Nenhuma outra tela abre antes da troca. Estes dados vêm das linhas `ADMIN_*` do `.env` e podem ser mudados antes do `composer setup`.
 
 Os outros administradores são cadastrados pelo próprio sistema, clicando no nome no canto superior direito e em **Usuários**.
 
@@ -133,7 +133,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | 401 | Token ausente, errado ou vencido |
 | 403 | Usuário bloqueado ou com a senha provisória |
 | 422 | E-mail ou senha errados, ou campo vazio |
-| 429 | Mais de 5 tentativas erradas em 1 minuto |
+| 429 | Muitas tentativas erradas em 1 minuto: 5 com o mesmo e-mail ou 20 do mesmo IP |
 
 ## Requisitos do teste
 
@@ -170,7 +170,7 @@ app/
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Regras da venda, veículo e motorista livres para a viagem e busca do CEP
+└── Services/           Regras da venda, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -324,6 +324,9 @@ erDiagram
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se ele mudar durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
+- **Senhas erradas têm limite:** cinco por minuto com o mesmo e-mail e vinte do mesmo IP, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
+- **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
+- **O navegador não guarda as páginas do sistema.** Depois de sair, o botão "voltar" abre o login, e não a última lista, que pode ter CPFs.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
 - **O log só pode ser lido e não copia dados pessoais.** Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
