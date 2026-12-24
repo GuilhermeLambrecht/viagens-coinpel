@@ -85,6 +85,20 @@ class Driver extends Model
         return $this->hasLicense() && $this->license_expires_at->toDateString() >= $date->toDateString();
     }
 
+    /**
+     * Para conferir a CNH na hora de escolher quem vai dirigir.
+     */
+    public function licenseSummary(): string
+    {
+        if (! $this->hasLicense()) {
+            return 'Sem CNH cadastrada';
+        }
+
+        $validity = $this->licenseIsValidOn(today()) ? 'válida até' : 'vencida em';
+
+        return "CNH {$this->license_category->value}, {$validity} {$this->license_expires_at->format('d/m/Y')}";
+    }
+
     public function canDrive(Vehicle $vehicle): bool
     {
         return $this->license_category?->canCarry($vehicle->capacity) ?? false;

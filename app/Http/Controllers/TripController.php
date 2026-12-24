@@ -37,6 +37,22 @@ class TripController extends Controller
         return $this->form(new Trip);
     }
 
+    /**
+     * Abre o cadastro com os dados de outra viagem, inclusive os horários. Nada é salvo até enviar o formulário.
+     */
+    public function duplicate(Trip $trip): View
+    {
+        return $this->form($trip->copy(), $trip);
+    }
+
+    /**
+     * Como o duplicate(), com a rota ao contrário. O horário da ida não serve para a volta, então fica em branco.
+     */
+    public function createReturn(Trip $trip): View
+    {
+        return $this->form($trip->copy()->fill(['origin' => $trip->destination, 'destination' => $trip->origin]));
+    }
+
     public function store(TripRequest $request): RedirectResponse
     {
         Trip::create($request->tripData());
@@ -73,10 +89,14 @@ class TripController extends Controller
         return $list->with('success', 'Viagem deletada.');
     }
 
-    private function form(Trip $trip): View
+    /**
+     * @param  Trip|null  $original  De onde vêm os horários e a duração, quando a viagem é uma cópia.
+     */
+    private function form(Trip $trip, ?Trip $original = null): View
     {
         return view('trips.form', [
             'trip' => $trip,
+            'schedule' => $original ?? $trip,
             'vehicles' => Vehicle::query()->orderBy('prefix')->get(),
             'drivers' => Driver::query()->orderAlphabetically()->orderBy('id')->get(),
         ]);

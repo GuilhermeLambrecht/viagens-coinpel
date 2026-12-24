@@ -50,6 +50,8 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::get('zip-codes/{zipCode}', ZipCodeController::class)->where('zipCode', '[0-9]{8}')->name('zip-codes.show');
 
         Route::resource('trips', TripController::class)->except('show');
+        Route::get('trips/{trip}/duplicate', [TripController::class, 'duplicate'])->name('trips.duplicate');
+        Route::get('trips/{trip}/return', [TripController::class, 'createReturn'])->name('trips.return');
 
         Route::resource('packages', PackageController::class)->except('show');
 

@@ -50,6 +50,14 @@
                     @if ($trip->isForSale())
                         <x-row-actions.sell :url="route('contracts.create-for-trip', $trip)" />
                     @endif
+                    <x-floating-item :href="route('trips.duplicate', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.duplicate class="size-[26px]" /></x-slot:icon>
+                        Duplicar viagem
+                    </x-floating-item>
+                    <x-floating-item :href="route('trips.return', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.round-trip class="size-[26px]" /></x-slot:icon>
+                        Criar volta
+                    </x-floating-item>
                     <x-row-actions.delete :url="route('trips.destroy', ['trip' => $trip] + $query)" :name="$trip->description()">Deletar viagem</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>

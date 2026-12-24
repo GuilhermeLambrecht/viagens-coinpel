@@ -117,6 +117,14 @@ class Trip extends Model
     }
 
     /**
+     * Uma viagem nova com os mesmos dados, ainda não salva. A data fica para quem está cadastrando escolher.
+     */
+    public function copy(): self
+    {
+        return new self($this->only(['name', 'rule', 'origin', 'destination', 'ticket_price', 'vehicle_id', 'driver_id']));
+    }
+
+    /**
      * Viagens que ainda vão acontecer.
      *
      * @param  Builder<Trip>  $query
