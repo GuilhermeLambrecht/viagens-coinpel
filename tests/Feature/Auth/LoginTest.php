@@ -165,6 +165,14 @@ class LoginTest extends TestCase
             ->assertSessionHasErrors(['email' => 'O campo e-mail não deve ser maior que 255 caracteres.']);
     }
 
+    #[TestWith(['/trips'])]
+    #[TestWith(['/clients'])]
+    #[TestWith(['/users'])]
+    public function test_browser_does_not_keep_the_pages_after_logging_out(string $path): void
+    {
+        $this->actingAs(User::factory()->create())->get($path)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    }
+
     public function test_logged_in_user_does_not_see_the_login_page(): void
     {
         $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/');
