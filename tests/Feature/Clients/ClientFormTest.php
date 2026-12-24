@@ -45,6 +45,7 @@ class ClientFormTest extends TestCase
 
     #[TestWith(['cpf', '048.247.100-07', 'Informe um CPF válido.'])]
     #[TestWith(['phone', '984492078', 'Informe um telefone com DDD, como (53) 984492078.'])]
+    #[TestWith(['phone', '(53) 62251234', 'Informe um telefone com DDD, como (53) 984492078.'], 'nem fixo nem celular')]
     #[TestWith(['email', 'ana.martins', 'O campo e-mail deve ser um endereço de e-mail válido.'])]
     #[TestWith(['state', 'XX', 'Escolha uma opção válida no campo estado.'])]
     public function test_invalid_values_are_rejected(string $field, string $value, string $message): void

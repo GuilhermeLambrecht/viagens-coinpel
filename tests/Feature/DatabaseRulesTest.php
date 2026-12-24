@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ContractStatus;
+use App\Models\Contract;
+use App\Models\Package;
+use App\Models\Trip;
+use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+/**
+ * O que o banco garante sozinho, mesmo que uma tela deixe passar.
+ */
+class DatabaseRulesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_client_has_only_one_contract_that_is_not_canceled_in_each_trip(): void
+    {
+        $contract = Contract::factory()->create();
+        $sameSale = $contract->only('client_id', 'trip_id');
+
+        $this->assertDatabaseRefuses(fn () => Contract::factory()->create($sameSale), UniqueConstraintViolationException::class);
+        $this->assertDatabaseRefuses(fn () => Contract::factory()->create([...$sameSale, 'status' => ContractStatus::Paid]), UniqueConstraintViolationException::class);
+
+        Contract::factory()->create([...$sameSale, 'status' => ContractStatus::Canceled]);
+        $contract->update(['status' => ContractStatus::Canceled]);
+        Contract::factory()->create($sameSale);
+
+        $this->assertDatabaseCount('contracts', 3);
+    }
+
+    #[TestWith(['clients', Contract::class, 'client_id'])]
+    #[TestWith(['trips', Contract::class, 'trip_id'])]
+    #[TestWith(['packages', Contract::class, 'package_id'])]
+    #[TestWith(['trips', Package::class, 'trip_id'])]
+    #[TestWith(['vehicles', Trip::class, 'vehicle_id'])]
+    #[TestWith(['drivers', Trip::class, 'driver_id'])]
+    public function test_what_is_in_use_cannot_be_deleted(string $table, string $usedBy, string $column): void
+    {
+        $record = $usedBy::factory()->create($column === 'package_id' ? ['package_id' => Package::factory()] : []);
+
+        $this->assertDatabaseRefuses(fn () => DB::table($table)->where('id', $record->{$column})->delete(), QueryException::class);
+
+        $this->assertModelExists($record);
+        $this->assertDatabaseHas($table, ['id' => $record->{$column}]);
+    }
+
+    /**
+     * A transação própria permite continuar o teste depois do erro.
+     *
+     * @param  class-string<QueryException>  $exception
+     */
+    private function assertDatabaseRefuses(Closure $change, string $exception): void
+    {
+        $this->assertThrows(fn () => DB::transaction($change), $exception);
+    }
+}

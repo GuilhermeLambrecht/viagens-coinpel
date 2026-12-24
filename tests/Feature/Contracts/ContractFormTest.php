@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -123,6 +124,23 @@ class ContractFormTest extends TestCase
             'label="Natal Luz - 24/12/2026 (', 'Passagem avulsa - R$ 55,00',
             'label="ChocoFest - 28/12/2026 (', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
         ], false);
+    }
+
+    public function test_form_does_not_ask_the_database_again_for_each_trip(): void
+    {
+        $queries = function (): int {
+            DB::flushQueryLog();
+            $this->get('/contracts/create')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        DB::enableQueryLog();
+        $withOneTrip = $queries();
+
+        Package::factory()->count(3)->create();
+
+        $this->assertSame($withOneTrip, $queries());
     }
 
     public function test_form_explains_when_there_is_nothing_to_choose(): void
