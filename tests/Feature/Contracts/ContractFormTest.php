@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Js;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -178,17 +179,60 @@ class ContractFormTest extends TestCase
             ->assertDontSee('name="purchase"', false);
     }
 
-    public function test_canceled_contract_is_not_reopened_when_the_client_bought_again(): void
+    public function test_canceled_contract_is_never_reopened(): void
     {
         $canceled = Contract::factory()->for($this->client)->for($this->trip)->create(['status' => ContractStatus::Canceled]);
-        $current = Contract::factory()->for($this->client)->for($this->trip)->create();
 
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])
-            ->assertSessionHasErrors(['status' => 'Este cliente já tem outro contrato nesta viagem.']);
+        foreach (['pending', 'paid'] as $status) {
+            $this->put("/contracts/{$canceled->id}", ['status' => $status])
+                ->assertSessionHasErrors(['status' => 'Um contrato cancelado não pode ser reaberto. Faça uma nova venda.']);
+        }
 
-        $current->delete();
+        $this->assertSame(ContractStatus::Canceled, $canceled->refresh()->status);
 
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
+        $this->get("/contracts/{$canceled->id}/edit")
+            ->assertSee('Este contrato foi cancelado e não pode ser reaberto.')
+            ->assertDontSee('Salvar alterações');
+    }
+
+    public function test_client_who_canceled_can_buy_again(): void
+    {
+        Contract::factory()->for($this->client)->for($this->trip)->create(['status' => ContractStatus::Canceled]);
+
+        $this->post('/contracts', $this->validData())->assertSessionHasNoErrors();
+    }
+
+    public function test_new_sale_cannot_start_canceled(): void
+    {
+        // "Cancelado" só aparece no filtro da lista, que fica atrás da gaveta.
+        $canceledOptions = fn (string $url) => substr_count($this->get($url)->getContent(), 'Cancelado</option>');
+        $this->assertSame($canceledOptions('/contracts'), $canceledOptions('/contracts/create'));
+
+        $this->post('/contracts', $this->validData(['status' => 'canceled']))->assertSessionHasErrors('status');
+        $this->assertDatabaseEmpty('contracts');
+    }
+
+    #[TestWith(['trip', 'R$ 40,00', 'R$ 80,00'])]
+    #[TestWith(['package', 'R$ 390,00', 'R$ 420,00'])]
+    public function test_sale_stops_when_the_price_changed_meanwhile(string $item, string $seen, string $current): void
+    {
+        $purchase = $item === 'trip' ? $this->trip->id : "{$this->trip->id}-{$this->package->id}";
+        $data = $this->validData(['purchase' => $purchase, 'seen_price' => $seen]);
+
+        $this->trip->update(['ticket_price' => 80]);
+        $this->package->update(['price' => 420]);
+
+        $this->post('/contracts', $data)
+            ->assertSessionHasErrors(['purchase' => "O valor mudou para {$current} durante a venda. Confira com o cliente e salve de novo."]);
+        $this->assertDatabaseEmpty('contracts');
+
+        $this->post('/contracts', [...$data, 'seen_price' => $current])->assertSessionHasNoErrors();
+    }
+
+    public function test_form_sends_the_price_that_is_on_the_screen(): void
+    {
+        $this->get('/contracts/create')->assertSee('name="seen_price"', false)
+            ->assertSee(Js::from([$this->trip->id => 'R$ 40,00', "{$this->trip->id}-{$this->package->id}" => 'R$ 390,00'])->toHtml(), false);
     }
 
     public function test_contract_of_a_trip_that_already_left_can_still_be_paid(): void

@@ -63,17 +63,13 @@ class SeatLimitTest extends TestCase
     public function test_canceled_contract_frees_the_seat(): void
     {
         $this->sell(2);
-        $canceled = $this->sell(1, ContractStatus::Canceled);
+        $contract = $this->sell(1);
+
+        $this->post('/contracts', $this->validData())->assertSessionHasErrors(['purchase' => self::IS_FULL]);
+
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertSessionHasNoErrors();
 
         $this->post('/contracts', $this->validData())->assertSessionHasNoErrors();
-
-        // O lugar já foi vendido para outra pessoa, então o contrato cancelado não volta.
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])->assertSessionHasErrors(['status' => self::IS_FULL]);
-        $this->assertSame(ContractStatus::Canceled, $canceled->refresh()->status);
-
-        $this->trip->soldSeats()->first()->update(['status' => ContractStatus::Canceled]);
-
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
     }
 
     public function test_contract_of_a_full_trip_can_still_be_paid_or_canceled(): void
