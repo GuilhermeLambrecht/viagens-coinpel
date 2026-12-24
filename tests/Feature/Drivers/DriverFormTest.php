@@ -76,6 +76,7 @@ class DriverFormTest extends TestCase
     #[TestWith(['zip_code', '9601519', 'Informe um CEP com 8 números.'])]
     #[TestWith(['zip_code', '96015-19a', 'Informe um CEP com 8 números.'])]
     #[TestWith(['phone', '984492078', 'Informe um telefone com DDD, como (53) 984492078.'])]
+    #[TestWith(['phone', '(53) 62251234', 'Informe um telefone com DDD, como (53) 984492078.'], 'nem fixo nem celular')]
     #[TestWith(['birth_date', '2008-12-23', 'O motorista precisa ter pelo menos 18 anos.'])]
     #[TestWith(['birth_date', '2000-02-31', 'Informe uma data de nascimento válida.'])]
     #[TestWith(['state', 'XX', 'Escolha uma opção válida no campo estado.'])]

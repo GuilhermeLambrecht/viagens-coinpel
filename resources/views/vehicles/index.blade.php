@@ -36,11 +36,7 @@
                 <x-table.cell label="Capacidade">{{ $vehicle->capacity }}</x-table.cell>
                 <x-table.cell label="Ano">{{ $vehicle->year }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('vehicles.edit', ['vehicle' => $vehicle] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar veículo
-                    </x-floating-item>
-
+                    <x-row-actions.edit :url="route('vehicles.edit', ['vehicle' => $vehicle] + $query)">Editar veículo</x-row-actions.edit>
                     <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->name">Deletar veículo</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>

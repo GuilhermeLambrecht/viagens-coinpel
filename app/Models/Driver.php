@@ -122,22 +122,22 @@ class Driver extends Model
     public function activityFields(): array
     {
         return [
-            'name' => ['Nome', $this->name],
-            'birth_date' => ['Data de nascimento'],
-            'registration_number' => ['Matrícula'],
-            'cpf' => ['CPF'],
-            'rg' => ['RG'],
-            'zip_code' => ['CEP'],
-            'street' => ['Logradouro'],
-            'street_number' => ['Número'],
-            'city' => ['Cidade'],
-            'state' => ['Estado'],
-            'email' => ['E-mail'],
-            'phone' => ['Telefone'],
-            'license_number' => ['Número da CNH'],
-            'license_category' => ['Categoria da CNH'],
-            'license_expires_at' => ['Validade da CNH'],
-            'photo_path' => ['Foto'],
+            'name' => $this->loggedField('Nome', $this->name),
+            'birth_date' => $this->personalField('Data de nascimento'),
+            'registration_number' => $this->personalField('Matrícula'),
+            'cpf' => $this->personalField('CPF'),
+            'rg' => $this->personalField('RG'),
+            'zip_code' => $this->personalField('CEP'),
+            'street' => $this->personalField('Logradouro'),
+            'street_number' => $this->personalField('Número'),
+            'city' => $this->personalField('Cidade'),
+            'state' => $this->personalField('Estado'),
+            'email' => $this->personalField('E-mail'),
+            'phone' => $this->personalField('Telefone'),
+            'license_number' => $this->personalField('Número da CNH'),
+            'license_category' => $this->personalField('Categoria da CNH'),
+            'license_expires_at' => $this->personalField('Validade da CNH'),
+            'photo_path' => $this->personalField('Foto'),
         ];
     }
 

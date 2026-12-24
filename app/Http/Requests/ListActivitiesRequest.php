@@ -4,23 +4,15 @@ namespace App\Http\Requests;
 
 use App\Enums\ActivityAction;
 use App\Enums\ActivityModule;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class ListActivitiesRequest extends FormRequest
+class ListActivitiesRequest extends ListRequest
 {
-    /**
-     * Um filtro inválido no endereço volta para a lista completa.
-     */
     protected $redirectRoute = 'activities.index';
 
-    /**
-     * @return array<string, list<mixed>>
-     */
-    public function rules(): array
+    protected function filters(): array
     {
         return [
-            'search' => ['nullable', 'string', 'max:255'],
             'user' => ['nullable', 'integer', 'digits_between:1,18'],
             'action' => ['nullable', Rule::enum(ActivityAction::class)],
             'module' => ['nullable', Rule::enum(ActivityModule::class)],

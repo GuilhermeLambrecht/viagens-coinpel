@@ -27,6 +27,14 @@ class ListingTest extends TestCase
             ->assertDontSee('Filtrar');
     }
 
+    public function test_row_actions_open_from_a_button_and_link_to_the_edit_page(): void
+    {
+        $this->blade('<x-row-actions><x-row-actions.edit url="/users/2/edit">Editar usuário</x-row-actions.edit></x-row-actions>')
+            ->assertSee('<button type="button" aria-label="Ações" x-bind="toggle">', false)
+            ->assertSee('<a href="/users/2/edit"', false)
+            ->assertSee('Editar usuário');
+    }
+
     public function test_table_cell_carries_its_label_for_small_screens(): void
     {
         $this->blade('<x-table.cell label="E-mail">maria@example.com</x-table.cell>')

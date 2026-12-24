@@ -5,8 +5,8 @@ namespace App\Http\Requests;
 use App\Enums\Amenity;
 use App\Enums\SeatType;
 use App\Enums\VehicleType;
-use App\Models\Trip;
 use App\Models\Vehicle;
+use App\Services\LicenseRules;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -65,22 +65,13 @@ class VehicleRequest extends FormRequest
         }
     }
 
-    /**
-     * Ao aumentar a capacidade, quem vai dirigir precisa continuar com a CNH certa para o veículo.
-     */
     private function suitsTheDrivers(string $attribute, mixed $value, Closure $fail): void
     {
         $vehicle = $this->route('vehicle');
+        $problem = $vehicle ? (new LicenseRules)->capacityProblem($vehicle, (int) $value) : null;
 
-        if (! $vehicle || $value <= $vehicle->capacity) {
-            return;
-        }
-
-        $trip = $vehicle->trips()->notArrived()->with('driver')->orderBy('departure_at')->get()
-            ->first(fn (Trip $trip) => $trip->driver->canDrive($vehicle) && ! $trip->driver->license_category->canCarry((int) $value));
-
-        if ($trip) {
-            $fail("O motorista da viagem {$trip->nameWithDate()} não tem CNH D ou E.");
+        if ($problem) {
+            $fail($problem);
         }
     }
 

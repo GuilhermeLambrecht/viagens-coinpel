@@ -38,6 +38,23 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_logging_in_starts_a_new_session(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get('/login');
+        $visitorSession = session()->getId();
+        $this->withCookie(config('session.cookie'), $visitorSession);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'errada']);
+        $this->assertSame($visitorSession, session()->getId());
+
+        // Quem conhecia a sessão de antes não pode entrar junto com a pessoa.
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotSame($visitorSession, session()->getId());
+    }
+
     public function test_user_returns_to_the_requested_page_after_logging_in(): void
     {
         $user = User::factory()->create();

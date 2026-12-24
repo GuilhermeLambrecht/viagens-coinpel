@@ -125,9 +125,9 @@ class User extends Authenticatable
     public function activityFields(): array
     {
         return [
-            'name' => ['Nome', $this->name],
-            'email' => ['E-mail'],
-            'password' => ['Senha'],
+            'name' => $this->loggedField('Nome', $this->name),
+            'email' => $this->personalField('E-mail'),
+            'password' => $this->personalField('Senha'),
         ];
     }
 

@@ -33,7 +33,6 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
             // Uma foto que não pôde ser gravada vira erro. Com false, o sistema apagaria a antiga e avisaria que deu certo.
             'throw' => true,
             'report' => false,

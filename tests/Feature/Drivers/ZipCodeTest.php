@@ -63,6 +63,21 @@ class ZipCodeTest extends TestCase
         $this->getJson('/zip-codes/96015190')->assertServiceUnavailable();
     }
 
+    public function test_slow_service_is_waited_for_three_seconds_at_most(): void
+    {
+        $timeout = null;
+
+        Http::fake(function (Request $request, array $options) use (&$timeout) {
+            $timeout = $options['timeout'];
+
+            return Http::response(self::PELOTAS);
+        });
+
+        $this->getJson('/zip-codes/96015190')->assertOk();
+
+        $this->assertSame(3, $timeout);
+    }
+
     public function test_search_works_again_when_the_service_is_back(): void
     {
         Http::fakeSequence()->pushStatus(500)->push(self::PELOTAS);

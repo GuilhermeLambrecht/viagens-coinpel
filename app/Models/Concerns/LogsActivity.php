@@ -17,11 +17,29 @@ trait LogsActivity
     abstract public function activityName(): string;
 
     /**
-     * Nome e valor de cada campo no log. Dado pessoal fica sem o valor, e o log diz só que ele mudou.
+     * Como cada coluna aparece no log: loggedField() mostra o valor, e personalField() diz só que ele mudou.
      *
-     * @return array<string, array{0: string, 1?: string|int|null}>
+     * @return array<string, array{label: string, value: string|int|null, isPersonal: bool}>
      */
     abstract public function activityFields(): array;
+
+    /**
+     * @return array{label: string, value: string|int|null, isPersonal: bool}
+     */
+    private function loggedField(string $label, string|int|null $value): array
+    {
+        return ['label' => $label, 'value' => $value, 'isPersonal' => false];
+    }
+
+    /**
+     * Um dado pessoal. O valor nem é recebido aqui, então não há como ele ir parar no log.
+     *
+     * @return array{label: string, value: null, isPersonal: bool}
+     */
+    private function personalField(string $label): array
+    {
+        return ['label' => $label, 'value' => null, 'isPersonal' => true];
+    }
 
     protected static function bootLogsActivity(): void
     {
@@ -63,10 +81,10 @@ trait LogsActivity
         $personal = [];
 
         foreach (array_intersect_key($after, $this->getChanges()) as $column => $field) {
-            if (! array_key_exists(1, $field)) {
-                $personal[] = $field[0];
-            } elseif ($field !== $before[$column]) {
-                $lines[] = "{$field[0]}: de ".$this->activityValue($before[$column][1]).' para '.$this->activityValue($field[1]);
+            if ($field['isPersonal']) {
+                $personal[] = $field['label'];
+            } elseif ($field['value'] !== $before[$column]['value']) {
+                $lines[] = "{$field['label']}: de ".$this->activityValue($before[$column]['value']).' para '.$this->activityValue($field['value']);
             }
         }
 

@@ -28,11 +28,7 @@
 
                 <div class="absolute top-[19px] right-[21px]">
                     <x-row-actions>
-                        <x-floating-item :href="route('drivers.edit', ['driver' => $driver] + $query)">
-                            <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                            Editar motorista
-                        </x-floating-item>
-
+                        <x-row-actions.edit :url="route('drivers.edit', ['driver' => $driver] + $query)">Editar motorista</x-row-actions.edit>
                         <x-row-actions.delete :url="route('drivers.destroy', ['driver' => $driver] + $query)" :name="$driver->name">Deletar motorista</x-row-actions.delete>
                     </x-row-actions>
                 </div>

@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 
@@ -16,5 +17,8 @@ abstract class TestCase extends BaseTestCase
 
         // Nenhum teste usa a internet: uma consulta sem resposta simulada é um erro.
         Http::preventStrayRequests();
+
+        // Uma lista que consulta o banco de novo a cada linha é um erro.
+        Model::preventLazyLoading();
     }
 }

@@ -199,16 +199,16 @@ class Trip extends Model
     public function activityFields(): array
     {
         return [
-            'name' => ['Nome', $this->name],
-            'status' => ['Status', $this->status->label()],
-            'rule' => ['Regra', $this->rule->label()],
-            'origin' => ['Origem', $this->origin],
-            'destination' => ['Destino', $this->destination],
-            'departure_at' => ['Saída', $this->departure_at->format('d/m/Y H:i')],
-            'arrival_at' => ['Chegada', $this->arrival_at->format('d/m/Y H:i')],
-            'ticket_price' => ['Passagem avulsa', $this->formattedTicketPrice()],
-            'vehicle_id' => ['Veículo', $this->vehicle->prefix],
-            'driver_id' => ['Motorista', $this->driver->name],
+            'name' => $this->loggedField('Nome', $this->name),
+            'status' => $this->loggedField('Status', $this->status->label()),
+            'rule' => $this->loggedField('Regra', $this->rule->label()),
+            'origin' => $this->loggedField('Origem', $this->origin),
+            'destination' => $this->loggedField('Destino', $this->destination),
+            'departure_at' => $this->loggedField('Saída', $this->departure_at->format('d/m/Y H:i')),
+            'arrival_at' => $this->loggedField('Chegada', $this->arrival_at->format('d/m/Y H:i')),
+            'ticket_price' => $this->loggedField('Passagem avulsa', $this->formattedTicketPrice()),
+            'vehicle_id' => $this->loggedField('Veículo', $this->vehicle->prefix),
+            'driver_id' => $this->loggedField('Motorista', $this->driver->name),
         ];
     }
 

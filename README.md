@@ -170,7 +170,7 @@ app/
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Regras da venda, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
+└── Services/           Regras da venda e da CNH, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo

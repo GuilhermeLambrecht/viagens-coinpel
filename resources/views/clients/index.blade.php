@@ -30,11 +30,7 @@
                 <x-table.cell label="Telefone">{{ $client->formattedPhone() }}</x-table.cell>
                 <x-table.cell label="Cidade">{{ $client->city }}/{{ $client->state->value }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('clients.edit', ['client' => $client] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar cliente
-                    </x-floating-item>
-
+                    <x-row-actions.edit :url="route('clients.edit', ['client' => $client] + $query)">Editar cliente</x-row-actions.edit>
                     <x-row-actions.delete :url="route('clients.destroy', ['client' => $client] + $query)" :name="$client->name">Deletar cliente</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
