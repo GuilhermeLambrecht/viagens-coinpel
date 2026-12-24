@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RestoreExpiredForm;
 use App\Http\Middleware\SaveOneAtATime;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (AuthenticationException $exception, Request $request) => $request->is('api/*')
             ? response()->json(['message' => __('auth.token')], 401)
             : null);
+
+        $exceptions->render(fn (HttpExceptionInterface $exception, Request $request) => $exception->getStatusCode() === 419
+            ? RestoreExpiredForm::keep($request)
+            : null);
+
+        // Depois de um erro, o que volta para a tela é só o que a pessoa preencheu.
+        $exceptions->dontFlash(['_token', '_method']);
 
         // Só a mensagem. Com APP_DEBUG ligado, o Laravel juntaria centenas de linhas de detalhes internos.
         $exceptions->render(fn (HttpExceptionInterface $exception, Request $request) => $request->is('api/*')

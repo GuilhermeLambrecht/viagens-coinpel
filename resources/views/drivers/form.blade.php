@@ -85,7 +85,7 @@
                     <span id="photo-error" role="alert" class="text-sm text-danger empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
                 </label>
 
-                @if ($errors->any() && ! $errors->has('photo'))
+                @if (session()->hasOldInput() && ! $errors->has('photo'))
                     <p class="text-center text-sm text-muted">Se tinha escolhido uma foto, escolha de novo.</p>
                 @endif
             </x-drawer.section>

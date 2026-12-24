@@ -1,6 +1,6 @@
 @php
-    // Depois de um erro, vale o que foi marcado no formulário, mesmo que nada tenha sido marcado.
-    $amenities = $errors->any() ? (array) old('amenities', []) : $vehicle->amenities->map->value->all();
+    // Quando o formulário volta com os dados, vale o que foi marcado no formulário, mesmo que nada tenha sido marcado.
+    $amenities = session()->hasOldInput() ? (array) old('amenities', []) : $vehicle->amenities->map->value->all();
 @endphp
 
 <x-drawer.form title="Veículo" module="vehicles" :record="$vehicle" :name="$vehicle->name">

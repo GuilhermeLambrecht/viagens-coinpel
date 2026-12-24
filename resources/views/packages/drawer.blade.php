@@ -1,8 +1,8 @@
 @php
     $isSold = $package->contracts()->exists();
 
-    // Depois de um erro, vale o que foi marcado no formulário, mesmo que nada tenha sido marcado.
-    $items = $errors->any() && ! $isSold ? (array) old('items', []) : $package->items->map->value->all();
+    // Quando o formulário volta com os dados, vale o que foi marcado no formulário, mesmo que nada tenha sido marcado.
+    $items = session()->hasOldInput() && ! $isSold ? (array) old('items', []) : $package->items->map->value->all();
 @endphp
 
 <x-drawer.form title="Pacote" module="packages" :record="$package" :name="$package->name">
