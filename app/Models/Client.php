@@ -53,12 +53,12 @@ class Client extends Model
     public function activityFields(): array
     {
         return [
-            'name' => ['Nome', $this->name],
-            'cpf' => ['CPF'],
-            'phone' => ['Telefone'],
-            'email' => ['E-mail'],
-            'city' => ['Cidade'],
-            'state' => ['Estado'],
+            'name' => $this->loggedField('Nome', $this->name),
+            'cpf' => $this->personalField('CPF'),
+            'phone' => $this->personalField('Telefone'),
+            'email' => $this->personalField('E-mail'),
+            'city' => $this->personalField('Cidade'),
+            'state' => $this->personalField('Estado'),
         ];
     }
 

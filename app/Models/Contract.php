@@ -101,11 +101,11 @@ class Contract extends Model
     public function activityFields(): array
     {
         return [
-            'client_id' => ['Cliente', $this->client->name],
-            'trip_id' => ['Viagem', $this->trip->nameWithDate()],
-            'package_id' => ['Compra', $this->purchaseName()],
-            'price' => ['Valor', $this->formattedPrice()],
-            'status' => ['Situação', $this->status->label()],
+            'client_id' => $this->loggedField('Cliente', $this->client->name),
+            'trip_id' => $this->loggedField('Viagem', $this->trip->nameWithDate()),
+            'package_id' => $this->loggedField('Compra', $this->purchaseName()),
+            'price' => $this->loggedField('Valor', $this->formattedPrice()),
+            'status' => $this->loggedField('Situação', $this->status->label()),
         ];
     }
 

@@ -79,10 +79,10 @@ class Package extends Model
     public function activityFields(): array
     {
         return [
-            'name' => ['Nome', $this->name],
-            'trip_id' => ['Viagem', $this->trip->nameWithDate()],
-            'price' => ['Valor', $this->formattedPrice()],
-            'items' => ['Itens inclusos', $this->items->map->label()->sort()->join(', ')],
+            'name' => $this->loggedField('Nome', $this->name),
+            'trip_id' => $this->loggedField('Viagem', $this->trip->nameWithDate()),
+            'price' => $this->loggedField('Valor', $this->formattedPrice()),
+            'items' => $this->loggedField('Itens inclusos', $this->items->map->label()->sort()->join(', ')),
         ];
     }
 

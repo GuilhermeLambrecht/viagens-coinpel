@@ -77,16 +77,16 @@ class Vehicle extends Model
     public function activityFields(): array
     {
         return [
-            'prefix' => ['Prefixo', $this->prefix],
-            'name' => ['Nome', $this->name],
-            'plate' => ['Placa', $this->formattedPlate()],
-            'model' => ['Modelo', $this->model],
-            'chassis' => ['Chassi', $this->chassis],
-            'capacity' => ['Capacidade', $this->capacity],
-            'type' => ['Tipo', $this->type->label()],
-            'seat_type' => ['Bancada', $this->seat_type->label()],
-            'year' => ['Ano', $this->year],
-            'amenities' => ['Comodidades', $this->amenities->map->label()->sort()->join(', ')],
+            'prefix' => $this->loggedField('Prefixo', $this->prefix),
+            'name' => $this->loggedField('Nome', $this->name),
+            'plate' => $this->loggedField('Placa', $this->formattedPlate()),
+            'model' => $this->loggedField('Modelo', $this->model),
+            'chassis' => $this->loggedField('Chassi', $this->chassis),
+            'capacity' => $this->loggedField('Capacidade', $this->capacity),
+            'type' => $this->loggedField('Tipo', $this->type->label()),
+            'seat_type' => $this->loggedField('Bancada', $this->seat_type->label()),
+            'year' => $this->loggedField('Ano', $this->year),
+            'amenities' => $this->loggedField('Comodidades', $this->amenities->map->label()->sort()->join(', ')),
         ];
     }
 
