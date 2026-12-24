@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class TripController extends Controller
 {
     /**
-     * Lista todas as viagens, sem paginação, na mesma ordem da tela.
+     * Lista todas as viagens, sem paginação, da mais nova para a mais antiga.
      */
     public function index(): AnonymousResourceCollection
     {

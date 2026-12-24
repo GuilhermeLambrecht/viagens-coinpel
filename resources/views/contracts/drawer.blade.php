@@ -22,14 +22,7 @@
             <x-details.item label="Data da venda">{{ $contract->created_at->format('d/m/Y') }}</x-details.item>
         </dl>
     @else
-        <x-select
-            name="client_id"
-            label="Cliente"
-            :options="$clients->mapWithKeys(fn ($client) => [$client->id => $client->name.' - '.$client->formattedCpf()])"
-            :placeholder="$clients->isEmpty() ? 'Nenhum cliente cadastrado' : 'Selecione'"
-            required
-            autofocus
-        />
+        @include('contracts.client')
         @include('contracts.purchase')
     @endif
 

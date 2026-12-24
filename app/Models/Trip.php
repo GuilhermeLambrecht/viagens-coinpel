@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ContractStatus;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Models\Concerns\FiltersByPeriod;
 use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\Searchable;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use FormatsPrice, HasFactory, LogsActivity, Searchable;
+    use FiltersByPeriod, FormatsPrice, HasFactory, LogsActivity, Searchable;
 
     /**
      * @var list<string>
@@ -109,6 +110,22 @@ class Trip extends Model
     }
 
     /**
+     * Em uma lista de viagens, vale o mesmo cuidado do seatsLeft().
+     */
+    public function isForSale(): bool
+    {
+        return $this->status === TripStatus::InProgress && $this->departure_at->gte(now()) && $this->seatsLeft() > 0;
+    }
+
+    /**
+     * Uma viagem nova com os mesmos dados, ainda não salva. A data fica para quem está cadastrando escolher.
+     */
+    public function copy(): self
+    {
+        return new self($this->only(['name', 'rule', 'origin', 'destination', 'ticket_price', 'vehicle_id', 'driver_id']));
+    }
+
+    /**
      * Viagens que ainda vão acontecer.
      *
      * @param  Builder<Trip>  $query
@@ -166,6 +183,17 @@ class Trip extends Model
     public function scopeNotCanceled(Builder $query): void
     {
         $query->whereNot('status', TripStatus::Canceled);
+    }
+
+    /**
+     * As que ainda não chegaram, da mais próxima para a mais distante. Depois as outras, da mais nova para a mais antiga.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNextFirst(Builder $query): void
+    {
+        // Nas outras o resultado é nulo, e o Postgres deixa os nulos no fim.
+        $query->orderByRaw('case when status <> ? and arrival_at > ? then departure_at end', [TripStatus::Canceled->value, now()])->latestFirst();
     }
 
     /**

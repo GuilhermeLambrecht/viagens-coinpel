@@ -21,10 +21,19 @@ class ContractController extends Controller
         return $this->list($request);
     }
 
-    public function create(ListContractsRequest $request): View
+    /**
+     * A venda também abre pelo menu de uma viagem ou de um cliente, que já vem escolhido.
+     */
+    public function create(ListContractsRequest $request, ?Trip $trip = null, ?Client $client = null): View
     {
+        if ($trip && ! $trip->isForSale()) {
+            $request->session()->now('error', "A viagem {$trip->name} não está à venda.");
+            $trip = null;
+        }
+
         return $this->list($request, new Contract)->with([
-            'clients' => Client::query()->orderAlphabetically()->orderBy('id')->get(),
+            'client' => $this->chosenClient($request, $client),
+            'purchase' => $trip?->id,
             'trips' => Trip::upcoming()
                 ->with(['vehicle', 'packages' => fn ($query) => $query->orderAlphabetically()->orderBy('id')])
                 ->withCount('soldSeats')
@@ -36,9 +45,9 @@ class ContractController extends Controller
 
     public function store(ContractRequest $request): RedirectResponse
     {
-        Contract::create($request->contractData());
+        $request->client()->contracts()->create($request->contractData());
 
-        return redirect()->route('contracts.index')->with('success', 'Contrato cadastrado.');
+        return redirect()->route('contracts.index')->with('success', $request->hasNewClient() ? 'Cliente e contrato cadastrados.' : 'Contrato cadastrado.');
     }
 
     public function edit(ListContractsRequest $request, Contract $contract): View
@@ -58,6 +67,20 @@ class ContractController extends Controller
         $contract->delete();
 
         return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato deletado.');
+    }
+
+    /**
+     * Quando o formulário volta com um erro, vale o cliente que estava nele, e não o do menu.
+     */
+    private function chosenClient(Request $request, ?Client $client): ?Client
+    {
+        if (! $request->session()->hasOldInput()) {
+            return $client;
+        }
+
+        $id = $request->old('client_id');
+
+        return is_scalar($id) && preg_match('/^[0-9]{1,18}$/D', (string) $id) ? Client::find($id) : null;
     }
 
     /**

@@ -6,7 +6,6 @@ use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ListActivitiesRequest;
 use App\Models\Activity;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Carbon;
 
 class ActivityController extends Controller
 {
@@ -24,8 +23,7 @@ class ActivityController extends Controller
             ->when($request->validated('user'), fn ($query, $user) => $query->where('user_id', $user))
             ->when($request->validated('action'), fn ($query, $action) => $query->where('action', $action))
             ->when($request->validated('module'), fn ($query, $module) => $query->where('module', $module))
-            ->when($request->validated('from'), fn ($query, $day) => $query->where('created_at', '>=', $day))
-            ->when($request->validated('until'), fn ($query, $day) => $query->where('created_at', '<', Carbon::parse($day)->addDay()))
+            ->betweenDays('created_at', $request->validated('from'), $request->validated('until'))
             ->orderByDesc('id');
 
         return view('activities.index', [

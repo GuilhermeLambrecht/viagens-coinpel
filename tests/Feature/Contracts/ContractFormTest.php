@@ -114,13 +114,12 @@ class ContractFormTest extends TestCase
             ->assertSessionHasErrors(['purchase' => self::NOT_FOR_SALE]);
     }
 
-    public function test_form_lists_the_clients_and_what_is_for_sale_in_each_trip(): void
+    public function test_form_lists_what_is_for_sale_in_each_trip(): void
     {
         $this->tripLeavingAt('2026-12-24 08:00', ['name' => 'Natal Luz', 'ticket_price' => 55]);
         Package::factory()->for($this->trip)->create(['name' => 'ChocoFest básico', 'price' => 95]);
 
         $this->get('/contracts/create')->assertSeeInOrder([
-            'Ana Paula Martins - 111.222.333-96',
             'label="Natal Luz - 24/12/2026 (', 'Passagem avulsa - R$ 55,00',
             'label="ChocoFest - 28/12/2026 (', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
         ], false);
@@ -145,10 +144,9 @@ class ContractFormTest extends TestCase
 
     public function test_form_explains_when_there_is_nothing_to_choose(): void
     {
-        $this->client->delete();
         $this->trip->update(['status' => TripStatus::Canceled]);
 
-        $this->get('/contracts/create')->assertSee('Nenhum cliente cadastrado')->assertSee('Nenhuma viagem disponível');
+        $this->get('/contracts/create')->assertSee('Nenhuma viagem disponível');
     }
 
     public function test_client_cannot_buy_the_same_trip_twice(): void
@@ -266,7 +264,7 @@ class ContractFormTest extends TestCase
 
         $this->from('/contracts/create')->followingRedirects()
             ->post('/contracts', $this->validData(['client_id' => '']))
-            ->assertSee('O campo cliente é obrigatório.')
+            ->assertSee('Escolha um cliente da lista.')
             ->assertSee('<option value="'.$purchase.'" selected>', false)
             ->assertSee('<option value="paid" selected>', false);
     }

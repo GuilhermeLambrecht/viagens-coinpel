@@ -4,6 +4,8 @@ const UNITS = [
     ['minuto', 1],
 ];
 
+const DAY = 24 * 60 * 60 * 1000;
+
 const list = new Intl.ListFormat('pt-BR');
 
 /**
@@ -26,11 +28,12 @@ const durationBetween = (departure, arrival) => {
 };
 
 /**
- * Página da viagem: mostra a duração, os lugares do veículo e a matrícula do motorista escolhidos.
+ * Página da viagem: sugere a data de chegada e mostra a duração, os lugares do veículo, a matrícula e a CNH do motorista escolhidos.
  */
 export default (data) => ({
     ...data,
     duration: '',
+    suggested: '',
 
     init() {
         this.updateDuration();
@@ -41,6 +44,19 @@ export default (data) => ({
         const moment = (name) => `${this.field(`${name}_date`)}T${this.field(`${name}_time`)}`;
 
         this.duration = durationBetween(moment('departure'), moment('arrival'));
+    },
+
+    // A maioria das viagens chega no mesmo dia. Uma cópia repete quantos dias a original durou.
+    suggestArrival(departure) {
+        const arrival = this.$root.elements.arrival_date;
+
+        // A data que a pessoa escolheu fica como está.
+        if (arrival.value !== this.suggested) {
+            return;
+        }
+
+        arrival.valueAsNumber = departure.valueAsNumber + this.days * DAY;
+        this.suggested = arrival.value;
     },
 
     field(name) {

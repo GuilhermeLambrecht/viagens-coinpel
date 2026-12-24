@@ -33,6 +33,7 @@
                 <x-table.cell label="Cidade">{{ $client->city }}/{{ $client->state->value }}</x-table.cell>
                 <x-table.actions>
                     <x-row-actions.edit :url="route('clients.edit', ['client' => $client] + $query)">Editar cliente</x-row-actions.edit>
+                    <x-row-actions.sell :url="route('contracts.create-for-client', $client)" />
                     <x-row-actions.delete :url="route('clients.destroy', ['client' => $client] + $query)" :name="$client->name">Deletar cliente</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>

@@ -5,6 +5,12 @@
     $listUrl = route('trips.index', $query);
 
     $lastDate = today()->addYears(5)->format('Y-m-d');
+
+    // Em uma cópia, só falta escolher as datas.
+    $isCopy = ! $trip->exists && $trip->name !== null;
+
+    // De quantos dias a chegada é depois da saída, para sugerir a data dela.
+    $days = $schedule->exists ? (int) $schedule->departure_at->startOfDay()->diffInDays($schedule->arrival_at->startOfDay()) : 0;
 @endphp
 
 <x-layouts.app :title="$trip->exists ? $trip->name : 'Nova viagem'" :bell="false">
@@ -21,6 +27,8 @@
             driver: {{ Js::from((string) old('driver_id', $trip->driver_id)) }},
             capacities: {{ Js::from($vehicles->pluck('capacity', 'id')) }},
             registrations: {{ Js::from($drivers->pluck('registration_number', 'id')) }},
+            licenses: {{ Js::from($drivers->mapWithKeys(fn ($driver) => [$driver->id => $driver->licenseSummary()])) }},
+            days: {{ $days }},
         })"
         @input="updateDuration()"
     >
@@ -51,8 +59,8 @@
                         <x-input size="lg" name="name" label="Nome da viagem" :value="$trip->name" maxlength="255" autocomplete="off" required />
                     </div>
                     <x-select size="lg" name="rule" label="Regra" :options="App\Enums\TripRule::options()" :value="$trip->rule?->value" required />
-                    <x-input size="lg" name="departure_date" label="Data" type="date" :value="$trip->departure_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
-                    <x-input size="lg" name="departure_time" label="Horário de Saída" type="time" :value="$trip->departure_at?->format('H:i')" required />
+                    <x-input size="lg" name="departure_date" label="Data" type="date" :value="$trip->departure_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required :autofocus="$isCopy" @input="suggestArrival($el)" />
+                    <x-input size="lg" name="departure_time" label="Horário de Saída" type="time" :value="$schedule->departure_at?->format('H:i')" required />
                     <x-input size="lg" name="origin" label="Origem" :value="$trip->origin" maxlength="255" autocomplete="off" required />
                     <x-input size="lg" name="destination" label="Destino" :value="$trip->destination" maxlength="255" autocomplete="off" required />
                     <x-price-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" required />
@@ -61,7 +69,7 @@
                         {{-- No computador, ocupa o espaço que já existe antes da próxima seção. --}}
                         <p x-show="duration" x-cloak x-text="`Duração: ${duration}`" aria-live="polite" class="mt-[7px] text-sm leading-4 text-muted lg:absolute lg:top-full"></p>
                     </div>
-                    <x-input size="lg" name="arrival_time" label="Horário de chegada" type="time" :value="$trip->arrival_at?->format('H:i')" required />
+                    <x-input size="lg" name="arrival_time" label="Horário de chegada" type="time" :value="$schedule->arrival_at?->format('H:i')" required />
                 </x-form-grid>
             </section>
 
@@ -87,16 +95,20 @@
                 <h2 class="mb-5 text-xl leading-[23px]">Motorista:</h2>
 
                 <x-form-grid>
-                    <x-select
-                        size="lg"
-                        name="driver_id"
-                        label="Nome"
-                        :options="$drivers->pluck('name', 'id')"
-                        :value="$trip->driver_id"
-                        :placeholder="$drivers->isEmpty() ? 'Nenhum motorista cadastrado' : 'Selecione'"
-                        required
-                        @change="driver = $el.value"
-                    />
+                    <div class="relative">
+                        <x-select
+                            size="lg"
+                            name="driver_id"
+                            label="Nome"
+                            :options="$drivers->pluck('name', 'id')"
+                            :value="$trip->driver_id"
+                            :placeholder="$drivers->isEmpty() ? 'Nenhum motorista cadastrado' : 'Selecione'"
+                            required
+                            @change="driver = $el.value"
+                        />
+                        {{-- Como na duração, ocupa o espaço que já existe antes dos botões. --}}
+                        <p x-show="licenses[driver]" x-cloak x-text="licenses[driver]" aria-live="polite" class="mt-[7px] text-sm leading-4 text-muted lg:absolute lg:top-full"></p>
+                    </div>
                     <x-input size="lg" name="registration_number" label="Matrícula" ::value="registrations[driver] ?? ''" disabled />
                 </x-form-grid>
             </section>

@@ -45,6 +45,16 @@ class Client extends Model
         return $this->hasMany(Contract::class);
     }
 
+    /**
+     * Para escolher um cliente em uma lista, já que o nome pode se repetir.
+     *
+     * @return array{id: int, name: string, cpf: string}
+     */
+    public function toOption(): array
+    {
+        return ['id' => $this->id, 'name' => $this->name, 'cpf' => $this->formattedCpf()];
+    }
+
     public function activityName(): string
     {
         return "o cliente {$this->name}";

@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ClientSearchController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
@@ -49,12 +50,17 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::get('zip-codes/{zipCode}', ZipCodeController::class)->where('zipCode', '[0-9]{8}')->name('zip-codes.show');
 
         Route::resource('trips', TripController::class)->except('show');
+        Route::get('trips/{trip}/duplicate', [TripController::class, 'duplicate'])->name('trips.duplicate');
+        Route::get('trips/{trip}/return', [TripController::class, 'createReturn'])->name('trips.return');
 
         Route::resource('packages', PackageController::class)->except('show');
 
+        Route::get('clients/search', ClientSearchController::class)->name('clients.search');
         Route::resource('clients', ClientController::class)->except('show');
 
         Route::resource('contracts', ContractController::class)->except('show');
+        Route::get('trips/{trip}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-trip');
+        Route::get('clients/{client}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-client');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
 

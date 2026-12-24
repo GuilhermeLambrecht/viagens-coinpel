@@ -9,6 +9,8 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Js;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -44,6 +46,24 @@ class TripFormTest extends TestCase
             'Motorista:', 'Nome:', 'Carlos Vinícius', 'Matrícula:',
             'Finalizar cadastro', 'Cancelar',
         ]);
+    }
+
+    public function test_license_of_each_driver_can_be_checked_before_saving(): void
+    {
+        $driver = fn (string $category, string $expiry) => Driver::factory()->create(['license_category' => $category, 'license_expires_at' => $expiry])->id;
+
+        $licenses = [
+            $driver('AD', '2029-08-31') => 'CNH AD, válida até 31/08/2029',
+            $driver('D', '2026-12-23') => 'CNH D, válida até 23/12/2026',
+            $driver('B', '2026-12-22') => 'CNH B, vencida em 22/12/2026',
+            Driver::factory()->withoutLicense()->create()->id => 'Sem CNH cadastrada',
+        ];
+
+        $page = $this->get('/trips/create');
+
+        foreach ($licenses as $driverId => $summary) {
+            $page->assertSee(Str::between(Js::from([$driverId => $summary])->toHtml(), '{', "}'"), false);
+        }
     }
 
     public function test_trip_is_created(): void
