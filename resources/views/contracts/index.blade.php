@@ -34,11 +34,7 @@
                 <x-table.cell label="Valor">{{ $contract->formattedPrice() }}</x-table.cell>
                 <x-table.cell label="Situação">{{ $contract->status->label() }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('contracts.edit', ['contract' => $contract] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar contrato
-                    </x-floating-item>
-
+                    <x-row-actions.edit :url="route('contracts.edit', ['contract' => $contract] + $query)">Editar contrato</x-row-actions.edit>
                     <x-row-actions.delete :url="route('contracts.destroy', ['contract' => $contract] + $query)" :name="$contract->description()">Deletar contrato</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>

@@ -32,11 +32,7 @@
                 <x-table.cell label="Inclui">{{ $package->items->map->label()->join(', ') }}</x-table.cell>
                 <x-table.cell label="Valor">{{ $package->formattedPrice() }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('packages.edit', ['package' => $package] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar pacote
-                    </x-floating-item>
-
+                    <x-row-actions.edit :url="route('packages.edit', ['package' => $package] + $query)">Editar pacote</x-row-actions.edit>
                     <x-row-actions.delete :url="route('packages.destroy', ['package' => $package] + $query)" :name="$package->name">Deletar pacote</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>

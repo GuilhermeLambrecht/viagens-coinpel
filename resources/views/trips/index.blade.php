@@ -44,11 +44,7 @@
                 <x-table.cell label="Regra">{{ $trip->rule->label() }}</x-table.cell>
                 <x-table.cell label="Motorista"><span title="{{ $trip->driver->name }}">{{ Str::before($trip->driver->name, ' ') }}</span></x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('trips.edit', ['trip' => $trip] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar viagem
-                    </x-floating-item>
-
+                    <x-row-actions.edit :url="route('trips.edit', ['trip' => $trip] + $query)">Editar viagem</x-row-actions.edit>
                     <x-row-actions.delete :url="route('trips.destroy', ['trip' => $trip] + $query)" :name="$trip->name">Deletar viagem</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
