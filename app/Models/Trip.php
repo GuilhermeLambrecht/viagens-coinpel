@@ -186,6 +186,14 @@ class Trip extends Model
         return "{$this->name} - {$this->departure_at->format('d/m/Y')}";
     }
 
+    /**
+     * Para a janela de exclusão, com o que diferencia uma viagem de outra de mesmo nome.
+     */
+    public function description(): string
+    {
+        return "{$this->name} (para {$this->destination}, em {$this->departure_at->format('d/m/Y')})";
+    }
+
     public function formattedTicketPrice(): ?string
     {
         return $this->formatPrice($this->ticket_price);

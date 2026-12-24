@@ -26,7 +26,7 @@
         <legend class="mb-[13px] text-sm leading-4 text-muted">O que está incluso:</legend>
         {{-- Fica antes dos botões para aparecer junto do primeiro, que recebe o foco. --}}
         @error('items')
-            <p id="items-error" class="mb-[13px] text-sm leading-4 text-danger">{{ $message }}</p>
+            <p id="items-error" class="mb-[13px] text-sm leading-4 text-error">{{ $message }}</p>
         @enderror
         <div class="grid grid-cols-2 gap-x-5 gap-y-[15px]">
             @foreach (App\Enums\PackageItem::cases() as $item)

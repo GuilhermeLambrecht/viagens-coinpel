@@ -39,7 +39,7 @@
                 <x-table.cell label="Ano">{{ $vehicle->year }}</x-table.cell>
                 <x-table.actions>
                     <x-row-actions.edit :url="route('vehicles.edit', ['vehicle' => $vehicle] + $query)">Editar veículo</x-row-actions.edit>
-                    <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->name">Deletar veículo</x-row-actions.delete>
+                    <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->description()">Deletar veículo</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
         @endforeach

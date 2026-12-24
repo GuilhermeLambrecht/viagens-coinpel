@@ -39,7 +39,7 @@
             <x-drawer.section id="address" title="Endereço" x-data="zipCode({{ Js::from(url('zip-codes')) }})">
                 <div class="flex flex-col gap-[13px]">
                     <x-input name="zip_code" label="CEP" :value="$driver->zip_code" x-mask="99999999" inputmode="numeric" autocomplete="off" required ::aria-invalid="isInvalid" @input="search($el)" />
-                    <p role="status" class="text-sm empty:hidden" :class="isInvalid ? 'text-danger' : 'text-muted'" x-text="message"></p>
+                    <p role="status" class="text-sm empty:hidden" :class="isInvalid ? 'text-error' : 'text-muted'" x-text="message"></p>
                 </div>
 
                 <x-input name="street" label="Logradouro" :value="$driver->street" maxlength="255" autocomplete="off" required />
@@ -82,7 +82,7 @@
                     <span class="text-sm leading-4 font-medium text-primary underline">Escolher foto</span>
 
                     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" @error('photo') aria-invalid="true" @enderror aria-describedby="photo-error" @change="choose($el)">
-                    <span id="photo-error" role="alert" class="text-sm text-danger empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
+                    <span id="photo-error" role="alert" class="text-sm text-error empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
                 </label>
 
                 @if (session()->hasOldInput() && ! $errors->has('photo'))

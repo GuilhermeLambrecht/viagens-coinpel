@@ -24,7 +24,7 @@
                     <span class="text-sm leading-4 font-medium text-primary underline">Atualizar foto</span>
 
                     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-describedby="photo-error" @change="choose($el) && $el.form.submit()">
-                    <span id="photo-error" role="alert" class="text-sm text-danger empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
+                    <span id="photo-error" role="alert" class="text-sm text-error empty:hidden" x-text="error">{{ $errors->first('photo') }}</span>
                 </label>
             </form>
         </section>

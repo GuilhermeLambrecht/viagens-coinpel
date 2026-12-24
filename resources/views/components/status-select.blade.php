@@ -20,5 +20,5 @@
 </div>
 
 @error($name)
-    <p id="{{ $name }}-error" class="mt-2 text-sm text-danger">{{ $message }}</p>
+    <p id="{{ $name }}-error" class="mt-2 text-sm text-error">{{ $message }}</p>
 @enderror
