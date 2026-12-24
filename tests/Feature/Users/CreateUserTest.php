@@ -5,6 +5,7 @@ namespace Tests\Feature\Users;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class CreateUserTest extends TestCase
@@ -40,8 +41,8 @@ class CreateUserTest extends TestCase
 
         $this->assertSame('Maria Antônia da Silva', $user->name);
         $this->assertTrue($user->must_change_password);
-        $this->assertTrue(Hash::check('provisoria', $user->password));
-        $this->assertNotSame('provisoria', $user->getRawOriginal('password'));
+        $this->assertTrue(Hash::check('provisoria1', $user->password));
+        $this->assertNotSame('provisoria1', $user->getRawOriginal('password'));
     }
 
     public function test_created_user_has_to_change_the_password_on_first_access(): void
@@ -49,7 +50,7 @@ class CreateUserTest extends TestCase
         $this->post('/users', $this->validData());
         $this->post('/logout');
 
-        $this->post('/login', ['email' => 'maria@example.com', 'password' => 'provisoria']);
+        $this->post('/login', ['email' => 'maria@example.com', 'password' => 'provisoria1']);
 
         $this->get('/trips')->assertRedirect('/first-access');
     }
@@ -65,7 +66,18 @@ class CreateUserTest extends TestCase
 
     public function test_provisional_password_needs_eight_characters(): void
     {
-        $this->post('/users', $this->validData(['password' => '1234567']))->assertSessionHasErrors('password');
+        $this->post('/users', $this->validData(['password' => 'senha-1']))->assertSessionHasErrors(['password' => 'O campo senha provisória deve ter pelo menos 8 caracteres.']);
+    }
+
+    #[TestWith(['so-letras'])]
+    #[TestWith(['12345678'])]
+    #[TestWith(['--------'])]
+    public function test_provisional_password_needs_a_letter_and_a_number(string $password): void
+    {
+        $this->post('/users', $this->validData(['password' => $password]))
+            ->assertSessionHasErrors(['password' => 'O campo senha provisória deve ter pelo menos uma letra e um número.']);
+
+        $this->assertDatabaseCount('users', 1);
     }
 
     public function test_email_must_be_valid(): void
@@ -91,7 +103,7 @@ class CreateUserTest extends TestCase
         return [
             'name' => 'Maria Antônia da Silva',
             'email' => 'maria@example.com',
-            'password' => 'provisoria',
+            'password' => 'provisoria1',
             ...$overrides,
         ];
     }

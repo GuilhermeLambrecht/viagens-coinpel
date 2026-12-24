@@ -110,9 +110,9 @@ return [
     'not_regex' => 'O formato do campo :attribute é inválido.',
     'numeric' => 'O campo :attribute deve ser um número.',
     'password' => [
-        'letters' => 'O campo :attribute deve conter pelo menos uma letra.',
+        'letters' => 'O campo :attribute deve ter pelo menos uma letra e um número.',
         'mixed' => 'O campo :attribute deve conter pelo menos uma letra maiúscula e uma minúscula.',
-        'numbers' => 'O campo :attribute deve conter pelo menos um número.',
+        'numbers' => 'O campo :attribute deve ter pelo menos uma letra e um número.',
         'symbols' => 'O campo :attribute deve conter pelo menos um símbolo.',
         'uncompromised' => 'O :attribute informado apareceu em um vazamento de dados. Escolha outro.',
     ],
