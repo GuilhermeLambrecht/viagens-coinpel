@@ -30,6 +30,8 @@ class TripAvailabilityTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-23 10:00');
+
         $this->vehicle = Vehicle::factory()->create();
         $this->driver = Driver::factory()->create(['license_expires_at' => '2027-12-31']);
 
@@ -297,7 +299,7 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 2])->id]))
             ->assertSessionHasErrors(['vehicle_id' => 'Este veículo tem menos lugares do que os 3 já vendidos nesta viagem.']);
 
-        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 3])->id]))
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 3])->id, 'confirmed' => '1']))
             ->assertSessionHasNoErrors();
     }
 

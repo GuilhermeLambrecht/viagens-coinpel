@@ -26,6 +26,8 @@ class TripFormTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-23 10:00');
+
         $this->vehicle = Vehicle::factory()->create(['prefix' => 202, 'chassis' => 'Scania', 'capacity' => 35]);
         $this->driver = Driver::factory()->create(['name' => 'Carlos Vinícius', 'registration_number' => '12548795']);
 
@@ -133,6 +135,44 @@ class TripFormTest extends TestCase
     {
         $this->post('/trips', $this->validData(['arrival_date' => $date, 'arrival_time' => $time]))
             ->assertSessionHasErrors(['arrival_time' => 'A chegada deve ser depois da saída.']);
+    }
+
+    public function test_trip_lasts_at_most_90_days(): void
+    {
+        $this->post('/trips', $this->validData(['departure_time' => '08:00', 'arrival_date' => '2027-06-28', 'arrival_time' => '08:01']))
+            ->assertSessionHasErrors(['arrival_date' => 'Uma viagem dura no máximo 90 dias. Confira a data de chegada.']);
+
+        $this->post('/trips', $this->validData(['departure_time' => '08:00', 'arrival_date' => '2027-06-28', 'arrival_time' => '08:00']))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_longer_trip_that_is_already_saved_can_still_be_edited(): void
+    {
+        $trip = Trip::factory()->create(['departure_at' => '2027-03-30 15:00', 'arrival_at' => '2028-03-30 15:00']);
+        $data = $this->validData(['arrival_date' => '2028-03-30', 'arrival_time' => '15:00']);
+
+        $this->put("/trips/{$trip->id}", $data)->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", [...$data, 'arrival_time' => '16:00'])->assertSessionHasErrors('arrival_date');
+    }
+
+    public function test_trip_in_progress_cannot_be_moved_to_the_past(): void
+    {
+        $trip = Trip::factory()->create(['departure_at' => '2027-03-30 15:00', 'arrival_at' => '2027-03-31 02:30']);
+        $wrongYear = $this->validData(['departure_date' => '2026-03-30', 'arrival_date' => '2026-03-31']);
+
+        foreach ([fn () => $this->post('/trips', $wrongYear), fn () => $this->put("/trips/{$trip->id}", $wrongYear)] as $save) {
+            $save()->assertSessionHasErrors(['arrival_date' => 'Com esta data, a viagem já teria chegado. Confira o ano ou mude o status para "Concluída".']);
+        }
+
+        $this->post('/trips', [...$wrongYear, 'status' => 'completed'])->assertSessionHasNoErrors();
+    }
+
+    public function test_trip_that_arrived_can_be_corrected_before_it_is_completed(): void
+    {
+        $trip = Trip::factory()->create(['departure_at' => '2026-12-20 08:00', 'arrival_at' => '2026-12-20 14:00']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_date' => '2026-12-20', 'departure_time' => '08:00', 'arrival_date' => '2026-12-20', 'arrival_time' => '16:00']))
+            ->assertSessionHasNoErrors();
     }
 
     public function test_trip_is_completed_only_after_the_departure(): void
