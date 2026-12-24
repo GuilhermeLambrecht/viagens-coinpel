@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\LicenseCategory;
 use App\Enums\TripStatus;
 use App\Models\Driver;
 use App\Models\Trip;
@@ -50,7 +49,7 @@ class TripAvailability
             return null;
         }
 
-        return $this->licenseProblem(Driver::findOrFail($driverId), $vehicleId === null ? null : Vehicle::findOrFail($vehicleId))
+        return (new LicenseRules)->tripProblem(Driver::findOrFail($driverId), $vehicleId === null ? null : Vehicle::findOrFail($vehicleId), $this->arrival)
             ?? ($driverIsSaved ? null : $this->scheduleConflict('driver_id', $driverId, 'Este motorista'));
     }
 
@@ -71,29 +70,6 @@ class TripAvailability
         $sold = $this->trip?->soldSeats()->count() ?? 0;
 
         return $sold > $vehicle->capacity ? "Este veículo tem menos lugares do que os {$sold} já vendidos nesta viagem." : null;
-    }
-
-    private function licenseProblem(Driver $driver, ?Vehicle $vehicle): ?string
-    {
-        if (! $driver->hasLicense()) {
-            return 'Este motorista não tem CNH cadastrada.';
-        }
-
-        if ($driver->license_category === LicenseCategory::A) {
-            return 'A CNH deste motorista é só para moto.';
-        }
-
-        if ($vehicle && ! $driver->canDrive($vehicle)) {
-            return "Este veículo leva {$vehicle->capacity} passageiros e exige CNH D ou E. A deste motorista é {$driver->license_category->value}.";
-        }
-
-        if ($driver->licenseIsValidOn($this->arrival)) {
-            return null;
-        }
-
-        $verb = $driver->licenseIsValidOn(today()) ? 'vence' : 'venceu';
-
-        return "A CNH deste motorista {$verb} em {$driver->license_expires_at->format('d/m/Y')}, antes do fim da viagem.";
     }
 
     private function scheduleConflict(string $field, int $id, string $subject): ?string

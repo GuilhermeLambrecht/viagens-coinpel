@@ -8,9 +8,9 @@ use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Http\Requests\Concerns\RemovesPunctuation;
 use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
-use App\Models\Trip;
 use App\Rules\Cpf;
 use App\Rules\Phone;
+use App\Services\LicenseRules;
 use App\Services\ZipCodeLookup;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -92,9 +92,6 @@ class DriverRequest extends FormRequest
         }
     }
 
-    /**
-     * O Código de Trânsito só dá as categorias D e E a partir dos 21 anos (artigo 145).
-     */
     private function checkAgeForBus(Validator $validator): void
     {
         $data = $validator->valid();
@@ -103,33 +100,25 @@ class DriverRequest extends FormRequest
             return;
         }
 
-        if (LicenseCategory::from($data['license_category'])->allowsBus() && Carbon::parse($data['birth_date'])->age < 21) {
-            $validator->errors()->add('license_category', 'Para a categoria D ou E, o motorista precisa ter pelo menos 21 anos.');
+        $problem = (new LicenseRules)->ageProblem(LicenseCategory::from($data['license_category']), Carbon::parse($data['birth_date']));
+
+        if ($problem) {
+            $validator->errors()->add('license_category', $problem);
         }
     }
 
-    /**
-     * A CNH não pode deixar de servir para uma viagem que ainda precisa do motorista.
-     * Só conta o que piora agora: um problema antigo não impede de editar os outros dados.
-     */
     private function checkScheduledTrips(Validator $validator): void
     {
-        $current = $this->route('driver');
+        $driver = $this->route('driver');
 
-        if (! $current?->hasLicense() || $validator->errors()->hasAny(self::LICENSE)) {
+        if (! $driver || $validator->errors()->hasAny(self::LICENSE)) {
             return;
         }
 
-        $edited = (clone $current)->fill($this->licenseData($validator->valid()));
-        $trips = $current->trips()->notArrived()->with('vehicle')->orderBy('departure_at')->get();
+        $edited = (clone $driver)->fill($this->licenseData($validator->valid()));
 
-        $affected = $edited->hasLicense() ? [
-            'license_category' => $trips->first(fn (Trip $trip) => $current->canDrive($trip->vehicle) && ! $edited->canDrive($trip->vehicle)),
-            'license_expiry' => $trips->first(fn (Trip $trip) => $current->licenseIsValidOn($trip->arrival_at) && ! $edited->licenseIsValidOn($trip->arrival_at)),
-        ] : ['has_license' => $trips->first()];
-
-        foreach (array_filter($affected) as $field => $trip) {
-            $validator->errors()->add($field, "Este motorista está na viagem {$trip->name}, em {$trip->departure_at->format('d/m/Y')}, e precisa desta CNH.");
+        foreach ((new LicenseRules)->editProblems($driver, $edited) as $field => $problem) {
+            $validator->errors()->add($field, $problem);
         }
     }
 
