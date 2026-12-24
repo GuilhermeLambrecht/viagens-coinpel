@@ -132,6 +132,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | ------ | ------ |
 | 401 | Token ausente, errado ou vencido |
 | 403 | Usuário bloqueado ou com a senha provisória |
+| 404 e 405 | Endereço que não existe, ou que não aceita o método usado |
 | 422 | E-mail ou senha errados, ou campo vazio |
 | 429 | Muitas tentativas erradas em 1 minuto: 5 com o mesmo e-mail ou 20 do mesmo IP |
 
@@ -164,7 +165,7 @@ app/
 ├── Enums/              Status, regra, tipo de veículo e outras listas fixas
 ├── Http/
 │   ├── Controllers/    Um por módulo. Os da API ficam em Api/
-│   ├── Middleware/     Usuário bloqueado, senha provisória e uma gravação por vez
+│   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez e formulário que venceu
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
@@ -323,6 +324,8 @@ erDiagram
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se ele mudar durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
+- **A busca procura palavra por palavra,** sem diferenciar maiúsculas nem acentos. "ana martins" acha Ana Paula Martins, e "maria chocofest" acha o contrato da Maria nessa viagem. Com um filtro ligado, o botão **Filtrar** mostra uma bolinha, e a lista oferece **Limpar busca e filtros**.
+- **O que foi digitado não se perde sem aviso.** Fechar a gaveta com Esc ou clicando fora pergunta antes, se algo mudou. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Senhas erradas têm limite:** cinco por minuto com o mesmo e-mail e vinte do mesmo IP, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
 - **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
