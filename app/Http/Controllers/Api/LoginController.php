@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActivityAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
+use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -20,9 +22,17 @@ class LoginController extends Controller
 
         $user = Auth::getLastAttempted();
 
-        Gate::forUser($user)->authorize('useApi', User::class);
+        $access = Gate::forUser($user)->inspect('useApi', User::class);
+
+        if ($access->denied()) {
+            Activity::logAccess(ActivityAction::LoginFailed, $user, $user->isBlocked() ? 'Usuário bloqueado' : 'Senha provisória ainda não trocada');
+        }
+
+        $access->authorize();
 
         $token = $user->createToken('api', expiresAt: now()->addDay());
+
+        Activity::logAccess(ActivityAction::LoggedIn, $user);
 
         return response()->json([
             'token' => $token->plainTextToken,

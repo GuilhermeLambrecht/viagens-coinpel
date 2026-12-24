@@ -18,6 +18,7 @@ use App\Models\Package;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  */
 class DemoSeeder extends Seeder
 {
+    // Os exemplos não entram no log de atividade, porque ninguém os cadastrou pelo sistema.
+    use WithoutModelEvents;
+
     public function run(): void
     {
         if (Client::exists() || Vehicle::exists() || Driver::exists() || Trip::exists()) {

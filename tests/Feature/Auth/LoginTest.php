@@ -17,6 +17,7 @@ class LoginTest extends TestCase
     #[TestWith(['/drivers'])]
     #[TestWith(['/statistics'])]
     #[TestWith(['/users'])]
+    #[TestWith(['/activities'])]
     #[TestWith(['/first-access'])]
     public function test_visitors_are_sent_to_the_login_page(string $path): void
     {

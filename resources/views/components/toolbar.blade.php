@@ -1,14 +1,20 @@
-@props(['action', 'addUrl', 'addLabel', 'searchLabel', 'filters' => null])
+@props(['action', 'searchLabel', 'addUrl' => null, 'addLabel' => null, 'filters' => null])
 
 {{-- Barra das listagens: adicionar, filtrar e pesquisar. Busca e filtros vão juntos na mesma consulta. --}}
 <form method="GET" action="{{ $action }}" class="flex flex-wrap gap-[15px] lg:flex-nowrap">
-    <x-button :href="$addUrl" class="font-medium">+ {{ $addLabel }}</x-button>
+    @if ($addUrl)
+        <x-button :href="$addUrl" class="font-medium">+ {{ $addLabel }}</x-button>
+    @endif
 
     @if ($filters)
         <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
             <x-button variant="light" class="w-28 font-medium" aria-haspopup="true" ::aria-expanded="open" @click="open = ! open">Filtrar</x-button>
 
-            <div x-show="open" x-cloak class="absolute top-12 right-0 z-20 flex w-64 flex-col gap-5 rounded-field bg-white p-4 shadow-card lg:right-auto lg:left-0">
+            <div x-show="open" x-cloak @class([
+                'absolute top-12 z-20 flex w-64 flex-col gap-5 rounded-field bg-white p-4 shadow-card',
+                'right-0 lg:right-auto lg:left-0' => $addUrl,
+                'left-0' => ! $addUrl,
+            ])>
                 {{ $filters }}
                 <x-button type="submit">Aplicar</x-button>
             </div>

@@ -167,7 +167,7 @@ app/
 │   ├── Middleware/     Usuário bloqueado e senha provisória
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote e contrato
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
 └── Services/           Confere se o veículo e o motorista podem fazer a viagem e busca o endereço do CEP
@@ -287,10 +287,24 @@ erDiagram
         varchar token UK "só o hash"
         timestamp expires_at "vence em 24 horas"
     }
+
+    activities {
+        bigint id PK
+        bigint user_id "quem fez, vazio se não identificado"
+        varchar user_name "nome no momento"
+        varchar action "cadastro, edição, entrada e outras"
+        varchar module "parte do sistema"
+        bigint record_id "registro, vazio no acesso"
+        text description "o que fez"
+        text details "o que mudou, opcional"
+        varchar ip_address "IP, opcional"
+        timestamp created_at "quando"
+    }
 ```
 
 - **PK** identifica o registro, **FK** aponta para outra tabela, e **UK** não se repete.
 - **O banco também protege os dados:** ele não apaga um registro que outra tabela usa, e um cliente não tem dois contratos ativos na mesma viagem.
+- **O log de atividade (`activities`) não se liga a nenhuma tabela,** para continuar completo mesmo depois que um usuário ou um cadastro é deletado.
 - **Ficaram fora do desenho** as datas de criação e alteração, os campos que só o Laravel usa e as tabelas de apoio dele, como sessões e cache.
 
 ## Decisões
@@ -308,6 +322,8 @@ erDiagram
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
+- **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
+- **O log só pode ser lido e não copia dados pessoais.** Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
 - **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
 - **A API exige um token,** porque o resto do sistema é fechado. Do motorista, ela mostra só o nome.

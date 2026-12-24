@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClientController;
@@ -53,5 +54,8 @@ Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->grou
         Route::resource('contracts', ContractController::class)->except('show');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
+
+        // O log só pode ser lido.
+        Route::get('activities', ActivityController::class)->name('activities.index');
     });
 });
