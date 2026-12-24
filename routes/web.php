@@ -16,6 +16,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\ZipCodeController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
+use App\Http\Middleware\SaveOneAtATime;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -24,7 +25,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // O auth.session encerra as sessões abertas de um usuário quando a senha dele é trocada.
-Route::middleware(['auth', 'auth.session', EnsureUserIsNotBlocked::class])->group(function () {
+Route::middleware(['auth', 'auth.session', SaveOneAtATime::class, EnsureUserIsNotBlocked::class])->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('first-access', [FirstAccessController::class, 'edit'])->name('first-access.edit');
