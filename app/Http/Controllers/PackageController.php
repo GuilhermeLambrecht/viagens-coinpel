@@ -74,6 +74,7 @@ class PackageController extends Controller
 
         return view('packages.index', [
             'packages' => $this->paginate($query, 'packages.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerPackage' => $drawerPackage,
             'trips' => $drawerPackage ? $this->tripsFor($drawerPackage) : null,
         ]);

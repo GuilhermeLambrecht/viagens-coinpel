@@ -1,6 +1,6 @@
 <x-layouts.app title="Atividades">
     <x-slot:toolbar>
-        <x-toolbar :action="route('activities.index')" search-label="Pesquisar atividade">
+        <x-toolbar :action="route('activities.index')" :$activeFilters search-label="Pesquisar atividade">
             <x-slot:filters>
                 <x-toolbar.filter name="user" label="Quem" :options="$users" />
                 <x-toolbar.filter name="action" label="O que fez" placeholder="Tudo" :options="App\Enums\ActivityAction::options()" />
@@ -13,12 +13,7 @@
 
     <h1 class="sr-only">Atividades</h1>
 
-    @if ($isFiltering)
-        <p class="px-4 pb-4 text-sm text-muted lg:px-[30px]">
-            {{ $activities->total() === 1 ? '1 atividade encontrada.' : "{$activities->total()} atividades encontradas." }}
-            <a href="{{ route('activities.index') }}" class="text-primary hover:underline">Limpar busca e filtros</a>
-        </p>
-    @endif
+    <x-search-summary :$activeFilters :total="$activities->total()" one="atividade encontrada" many="atividades encontradas" :clear-url="route('activities.index')" />
 
     <x-table :actions="false">
         <x-slot:head>

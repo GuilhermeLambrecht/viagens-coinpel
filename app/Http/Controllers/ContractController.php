@@ -77,6 +77,7 @@ class ContractController extends Controller
 
         return view('contracts.index', [
             'contracts' => $this->paginate($query, 'contracts.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerContract' => $drawerContract,
         ]);
     }

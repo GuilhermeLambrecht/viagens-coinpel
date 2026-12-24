@@ -25,7 +25,7 @@ trait HasCpfAndPhone
      *
      * @return list<string>
      */
-    protected function searchableCpf(): array
+    public static function searchableCpf(): array
     {
         return ['cpf', "regexp_replace(cpf, '(...)(...)(...)(..)', '\\1.\\2.\\3-\\4')"];
     }

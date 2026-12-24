@@ -81,6 +81,7 @@ class UserController extends Controller
 
         return view('users.index', [
             'users' => $this->paginate($query, 'users.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerUser' => $drawerUser,
         ]);
     }

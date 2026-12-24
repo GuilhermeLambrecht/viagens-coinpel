@@ -87,6 +87,7 @@ class DriverController extends Controller
 
         return view('drivers.index', [
             'drivers' => $this->paginate($query, 'drivers.index'),
+            'activeFilters' => $request->activeFilters(),
             'cities' => Driver::query()->groupBy('city')->orderAlphabetically('city')->pluck('city', 'city')->all(),
             'drawerDriver' => $drawerDriver,
             'drawerView' => $drawerView,

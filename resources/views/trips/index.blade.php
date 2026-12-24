@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Viagens">
     <x-slot:toolbar>
-        <x-toolbar :action="route('trips.index')" :add-url="route('trips.create', $query)" add-label="Adicionar viagem" search-label="Pesquisar viagem">
+        <x-toolbar :action="route('trips.index')" :$activeFilters :add-url="route('trips.create', $query)" add-label="Adicionar viagem" search-label="Pesquisar viagem">
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Status" :options="App\Enums\TripStatus::options()" />
                 <x-toolbar.filter name="rule" label="Regra" :options="App\Enums\TripRule::options()" placeholder="Todas" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Viagens</h1>
+
+    <x-search-summary :$activeFilters :total="$trips->total()" one="viagem encontrada" many="viagens encontradas" :clear-url="route('trips.index')" />
 
     <x-table>
         <x-slot:head>

@@ -14,19 +14,22 @@ trait Searchable
     abstract protected function searchableColumns(): array;
 
     /**
-     * Busca por parte do texto, sem diferenciar maiúsculas nem acentos.
+     * Busca por parte do texto, sem diferenciar maiúsculas nem acentos. Cada palavra pode estar em um lugar:
+     * "ana martins" acha "Ana Paula Martins", e "maria chocofest" acha o contrato da Maria na ChocoFest.
      *
      * @param  Builder<static>  $query
      */
     public function scopeSearch(Builder $query, string $text): void
     {
-        // Escapa os curingas do LIKE, para "_" e "%" serem buscados como texto.
-        $term = '%'.addcslashes($text, '\\%_').'%';
+        foreach (explode(' ', $text) as $word) {
+            // Escapa os curingas do LIKE, para "_" e "%" serem buscados como texto.
+            $term = '%'.addcslashes($word, '\\%_').'%';
 
-        $query->where(function (Builder $query) use ($term) {
-            foreach ($this->searchableColumns() as $column) {
-                $query->orWhereRaw("unaccent({$column}) ILIKE unaccent(?)", [$term]);
-            }
-        });
+            $query->where(function (Builder $query) use ($term) {
+                foreach ($this->searchableColumns() as $column) {
+                    $query->orWhereRaw("unaccent({$column}) ILIKE unaccent(?)", [$term]);
+                }
+            });
+        }
     }
 }

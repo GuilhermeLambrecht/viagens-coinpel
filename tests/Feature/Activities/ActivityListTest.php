@@ -110,9 +110,11 @@ class ActivityListTest extends TestCase
     #[TestWith(['module=outro'])]
     #[TestWith(['from=ontem'])]
     #[TestWith(['until=0000-01-01'])]
+    #[TestWith(['from=0026-12-21'])]
     public function test_invalid_filter_goes_back_to_the_full_list(string $query): void
     {
         $this->get("/activities?{$query}")->assertRedirect('/activities');
+        $this->get('/activities')->assertSee('Busca ou filtro inválido. A lista mostra tudo.');
     }
 
     public function test_pages_keep_the_search_and_the_filters(): void

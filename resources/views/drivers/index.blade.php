@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Motoristas">
     <x-slot:toolbar>
-        <x-toolbar :action="route('drivers.index')" :add-url="route('drivers.create', $query)" add-label="Adicionar motorista" search-label="Pesquisar motorista">
+        <x-toolbar :action="route('drivers.index')" :$activeFilters :add-url="route('drivers.create', $query)" add-label="Adicionar motorista" search-label="Pesquisar motorista">
             <x-slot:filters>
                 <x-toolbar.filter name="city" label="Cidade" :options="$cities" placeholder="Todas" />
                 <x-toolbar.filter name="state" label="Estado" :options="App\Enums\State::options()" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Motoristas</h1>
+
+    <x-search-summary :$activeFilters :total="$drivers->total()" one="motorista encontrado" many="motoristas encontrados" :clear-url="route('drivers.index')" />
 
     <ul class="grid grid-cols-1 gap-5 p-4 lg:grid-cols-2 lg:pt-[19px] lg:pr-8 lg:pl-[22px]">
         @foreach ($drivers as $driver)

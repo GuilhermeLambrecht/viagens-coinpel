@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Pacotes">
     <x-slot:toolbar>
-        <x-toolbar :action="route('packages.index')" :add-url="route('packages.create', $query)" add-label="Adicionar pacote" search-label="Pesquisar pacote">
+        <x-toolbar :action="route('packages.index')" :$activeFilters :add-url="route('packages.create', $query)" add-label="Adicionar pacote" search-label="Pesquisar pacote">
             <x-slot:filters>
                 <x-toolbar.filter name="item" label="Inclui" :options="App\Enums\PackageItem::options()" />
                 <x-toolbar.filter name="status" label="Status da viagem" :options="App\Enums\TripStatus::options()" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Pacotes</h1>
+
+    <x-search-summary :$activeFilters :total="$packages->total()" one="pacote encontrado" many="pacotes encontrados" :clear-url="route('packages.index')" />
 
     <x-table>
         <x-slot:head>

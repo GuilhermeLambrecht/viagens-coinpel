@@ -114,8 +114,11 @@ class Contract extends Model
      */
     protected function searchableColumns(): array
     {
+        $fromClient = fn (string $column) => "(select {$column} from clients where clients.id = contracts.client_id)";
+
         return [
-            '(select clients.name from clients where clients.id = contracts.client_id)',
+            $fromClient('name'),
+            ...array_map($fromClient, Client::searchableCpf()),
             '(select trips.name from trips where trips.id = contracts.trip_id)',
             "coalesce((select packages.name from packages where packages.id = contracts.package_id), 'Passagem avulsa')",
         ];

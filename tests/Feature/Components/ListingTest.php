@@ -27,6 +27,18 @@ class ListingTest extends TestCase
             ->assertDontSee('Filtrar');
     }
 
+    public function test_filter_button_shows_when_a_filter_is_on(): void
+    {
+        $toolbar = fn (array $activeFilters) => $this->blade(
+            '<x-toolbar action="/users" search-label="Pesquisar usuário" :$activeFilters><x-slot:filters>Situação</x-slot:filters></x-toolbar>',
+            ['activeFilters' => $activeFilters],
+        );
+
+        $toolbar([])->assertDontSee('filtro ligado');
+        $toolbar(['search' => 'maria'])->assertDontSee('filtro ligado');
+        $toolbar(['search' => 'maria', 'status' => 'blocked'])->assertSee('(filtro ligado)');
+    }
+
     public function test_row_actions_open_from_a_button_and_link_to_the_edit_page(): void
     {
         $this->blade('<x-row-actions><x-row-actions.edit url="/users/2/edit">Editar usuário</x-row-actions.edit></x-row-actions>')
