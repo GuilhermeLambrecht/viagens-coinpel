@@ -9,6 +9,8 @@
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Status" :options="App\Enums\TripStatus::options()" />
                 <x-toolbar.filter name="rule" label="Regra" :options="App\Enums\TripRule::options()" placeholder="Todas" />
+                <x-toolbar.date name="from" label="Saída de" />
+                <x-toolbar.date name="until" label="Até" />
             </x-slot:filters>
         </x-toolbar>
     </x-slot:toolbar>

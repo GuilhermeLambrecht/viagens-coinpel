@@ -25,6 +25,16 @@ abstract class ListRequest extends FormRequest
     abstract protected function filters(): array;
 
     /**
+     * Filtros "De" e "Até", para usar com o betweenDays().
+     *
+     * @return array<string, list<string>>
+     */
+    protected function periodFilters(): array
+    {
+        return array_fill_keys(['from', 'until'], ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01']);
+    }
+
+    /**
      * A busca e os filtros que estão ligados.
      *
      * @return array<string, mixed>

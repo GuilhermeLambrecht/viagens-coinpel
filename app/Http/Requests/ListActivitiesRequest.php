@@ -16,8 +16,7 @@ class ListActivitiesRequest extends ListRequest
             'user' => ['nullable', 'integer', 'digits_between:1,18'],
             'action' => ['nullable', Rule::enum(ActivityAction::class)],
             'module' => ['nullable', Rule::enum(ActivityModule::class)],
-            'from' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
-            'until' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
+            ...$this->periodFilters(),
         ];
     }
 }

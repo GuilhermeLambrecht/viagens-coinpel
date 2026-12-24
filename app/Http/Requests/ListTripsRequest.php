@@ -15,6 +15,7 @@ class ListTripsRequest extends ListRequest
         return [
             'status' => ['nullable', Rule::enum(TripStatus::class)],
             'rule' => ['nullable', Rule::enum(TripRule::class)],
+            ...$this->periodFilters(),
         ];
     }
 }

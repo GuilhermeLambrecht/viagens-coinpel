@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ActivityAction;
 use App\Enums\ActivityModule;
+use App\Models\Concerns\FiltersByPeriod;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ActivityFactory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 class Activity extends Model
 {
     /** @use HasFactory<ActivityFactory> */
-    use HasFactory, OrdersAlphabetically, Searchable;
+    use FiltersByPeriod, HasFactory, OrdersAlphabetically, Searchable;
 
     public const UPDATED_AT = null;
 
