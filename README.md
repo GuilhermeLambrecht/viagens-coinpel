@@ -164,13 +164,13 @@ app/
 ├── Enums/              Status, regra, tipo de veículo e outras listas fixas
 ├── Http/
 │   ├── Controllers/    Um por módulo. Os da API ficam em Api/
-│   ├── Middleware/     Usuário bloqueado e senha provisória
+│   ├── Middleware/     Usuário bloqueado, senha provisória e uma gravação por vez
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Confere se o veículo e o motorista podem fazer a viagem e busca o endereço do CEP
+└── Services/           Regras da venda, veículo e motorista livres para a viagem e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -315,10 +315,13 @@ erDiagram
 - **A CNH do motorista precisa servir para a viagem:** valer até o dia da chegada e ter a categoria do veículo. Com mais de 8 passageiros, o Código de Trânsito exige D ou E ([artigo 143](https://www.ctbdigital.com.br/artigo/art143)), que só podem ser tiradas a partir dos 21 anos ([artigo 145](https://www.ctbdigital.com.br/artigo/art145)). Até 8, só a de moto não serve.
 - **Enquanto a viagem não chega, a CNH que ela exige fica protegida.** O motorista não pode perder, rebaixar nem encurtar essa CNH, e o veículo não passa de 8 lugares se quem vai dirigir não tem D ou E.
 - **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares.
+- **Uma viagem dura no máximo 90 dias, e não pode ser marcada em andamento com a chegada no passado.** São limites contra data digitada errada: um ano a mais na chegada deixaria o veículo e o motorista ocupados até lá. A duração aparece embaixo da data de chegada.
+- **Mudar a rota ou o horário de uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram. Mudar é permitido, porque remarcar acontece, mas alguém precisa avisar os clientes.
+- **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e dura só o tempo de salvar.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
-- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Feita a venda, só muda a situação: pendente, pago ou cancelado. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se ele mudar durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
