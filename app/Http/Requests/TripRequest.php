@@ -6,6 +6,7 @@ use App\Enums\TripRule;
 use App\Enums\TripStatus;
 use App\Http\Requests\Concerns\ValidatesPrice;
 use App\Models\Driver;
+use App\Models\Trip;
 use App\Models\Vehicle;
 use App\Services\TripAvailability;
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,6 +18,8 @@ use Illuminate\Validation\Validator;
 class TripRequest extends FormRequest
 {
     use ValidatesPrice;
+
+    private const MAX_DAYS = 90;
 
     private const SCHEDULE = ['departure_date', 'departure_time', 'arrival_date', 'arrival_time'];
 
@@ -52,13 +55,23 @@ class TripRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->checkSchedule(...), $this->checkAvailability(...), $this->checkCompletion(...)];
+        return [$this->checkSchedule(...), $this->checkAvailability(...), $this->checkCompletion(...), $this->checkSoldTrip(...)];
     }
 
     private function checkSchedule(Validator $validator): void
     {
-        if (! $validator->errors()->hasAny(self::SCHEDULE) && $this->moment('arrival')->lte($this->moment('departure'))) {
+        if ($validator->errors()->hasAny(self::SCHEDULE)) {
+            return;
+        }
+
+        [$departure, $arrival] = [$this->moment('departure'), $this->moment('arrival')];
+
+        if ($arrival->lte($departure)) {
             $validator->errors()->add('arrival_time', 'A chegada deve ser depois da saída.');
+        } elseif ($arrival->gt($departure->copy()->addDays(self::MAX_DAYS)) && $this->changesTheTrip(['departure_at', 'arrival_at'])) {
+            $validator->errors()->add('arrival_date', 'Uma viagem dura no máximo '.self::MAX_DAYS.' dias. Confira a data de chegada.');
+        } elseif ($arrival->isPast() && $this->input('status') === TripStatus::InProgress->value && ! $this->route('trip')?->arrival_at->isPast()) {
+            $validator->errors()->add('arrival_date', 'Com esta data, a viagem já teria chegado. Confira o ano ou mude o status para "Concluída".');
         }
     }
 
@@ -100,6 +113,40 @@ class TripRequest extends FormRequest
         if ($this->moment('departure')->isFuture()) {
             $validator->errors()->add('status', 'A viagem só pode ser concluída depois da saída.');
         }
+    }
+
+    /**
+     * Quem comprou conta com a rota e o horário do dia da venda. Mudar é permitido, mas só depois de confirmar na janela que este erro abre.
+     */
+    private function checkSoldTrip(Validator $validator): void
+    {
+        $trip = $this->route('trip');
+
+        if (! $trip || $validator->errors()->isNotEmpty() || $this->boolean('confirmed') || ! $this->changesTheTrip(['departure_at', 'arrival_at', 'origin', 'destination'])) {
+            return;
+        }
+
+        $people = Trip::notArrived()->withCount('soldSeats')->find($trip->id)?->sold_seats_count;
+
+        if ($people) {
+            $validator->errors()->add('confirmed', $people === 1 ? '1 pessoa já comprou esta viagem.' : "{$people} pessoas já compraram esta viagem.");
+        }
+    }
+
+    /**
+     * Em um cadastro novo, tudo conta como mudança.
+     *
+     * @param  list<string>  $columns
+     */
+    private function changesTheTrip(array $columns): bool
+    {
+        $trip = $this->route('trip');
+
+        return ! $trip || (clone $trip)->fill([
+            ...$this->only(['origin', 'destination']),
+            'departure_at' => $this->moment('departure'),
+            'arrival_at' => $this->moment('arrival'),
+        ])->isDirty($columns);
     }
 
     /**

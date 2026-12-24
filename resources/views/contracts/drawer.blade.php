@@ -1,8 +1,11 @@
-{{-- A mesma gaveta cadastra e edita. Depois da venda, só a situação muda. --}}
+{{-- A mesma gaveta cadastra e edita. Depois da venda, só a situação muda, e o cancelamento é definitivo. --}}
 @php
     // Mantém a busca, os filtros e a página da lista ao salvar ou fechar.
     $query = request()->query();
     $listUrl = route('contracts.index', $query);
+
+    $isCanceled = $contract->status === App\Enums\ContractStatus::Canceled;
+    $statuses = $contract->exists ? App\Enums\ContractStatus::options() : App\Enums\ContractStatus::saleOptions();
 @endphp
 
 <x-drawer title="Contrato" :close-url="$listUrl">
@@ -19,6 +22,10 @@
         @endif
 
         <x-drawer.body>
+            @if ($isCanceled)
+                <p class="text-sm leading-4 text-muted">Este contrato foi cancelado e não pode ser reaberto. Se o cliente mudar de ideia, faça uma nova venda.</p>
+            @endif
+
             @if ($contract->exists)
                 <dl class="mb-2.5 flex flex-col gap-[15px] text-sm leading-4 text-muted">
                     <x-details.item label="Cliente">{{ $contract->client->name }}</x-details.item>
@@ -43,12 +50,21 @@
                 @include('contracts.purchase')
             @endif
 
-            <x-select name="status" label="Situação" :options="App\Enums\ContractStatus::options()" :value="$contract->status->value" :placeholder="false" required />
+            <div x-data="{ status: {{ Js::from(old('status', $contract->status->value)) }} }">
+                <x-select name="status" label="Situação" :options="$statuses" :value="$contract->status->value" :placeholder="false" :disabled="$isCanceled" required @change="status = $el.value" />
+                @unless ($isCanceled)
+                    <p x-show="status === 'canceled'" x-cloak aria-live="polite" class="mt-[13px] text-sm leading-4 text-muted">O cancelamento é definitivo e libera o lugar na viagem.</p>
+                @endunless
+            </div>
         </x-drawer.body>
 
         <x-drawer.footer>
-            <x-button type="submit">{{ $contract->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
-            <x-button variant="outline" :href="$listUrl">Cancelar</x-button>
+            @if ($isCanceled)
+                <x-button variant="outline" :href="$listUrl">Voltar</x-button>
+            @else
+                <x-button type="submit">{{ $contract->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
+                <x-button variant="outline" :href="$listUrl">Cancelar</x-button>
+            @endif
         </x-drawer.footer>
     </form>
 </x-drawer>

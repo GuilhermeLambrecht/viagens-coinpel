@@ -16,13 +16,13 @@
         method="POST"
         action="{{ $trip->exists ? route('trips.update', ['trip' => $trip] + $query) : route('trips.store') }}"
         class="flex flex-col lg:min-h-[calc(100vh-79px)]"
-        x-data="{
+        x-data="tripForm({
             vehicle: {{ Js::from((string) old('vehicle_id', $trip->vehicle_id)) }},
             driver: {{ Js::from((string) old('driver_id', $trip->driver_id)) }},
             capacities: {{ Js::from($vehicles->pluck('capacity', 'id')) }},
             registrations: {{ Js::from($drivers->pluck('registration_number', 'id')) }},
-        }"
-        x-init="$el.querySelector('[aria-invalid=true]')?.focus()"
+        })"
+        @input="updateDuration()"
     >
         @csrf
         @if ($trip->exists)
@@ -56,7 +56,11 @@
                     <x-input size="lg" name="origin" label="Origem" :value="$trip->origin" maxlength="255" autocomplete="off" required />
                     <x-input size="lg" name="destination" label="Destino" :value="$trip->destination" maxlength="255" autocomplete="off" required />
                     <x-price-input size="lg" name="ticket_price" label="Valor da passagem avulsa" :value="$trip->formattedTicketPrice()" required />
-                    <x-input size="lg" name="arrival_date" label="Data de chegada" type="date" :value="$trip->arrival_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
+                    <div class="relative">
+                        <x-input size="lg" name="arrival_date" label="Data de chegada" type="date" :value="$trip->arrival_at?->format('Y-m-d')" min="2000-01-01" :max="$lastDate" required />
+                        {{-- No computador, ocupa o espaço que já existe antes da próxima seção. --}}
+                        <p x-show="duration" x-cloak x-text="`Duração: ${duration}`" aria-live="polite" class="mt-[7px] text-sm leading-4 text-muted lg:absolute lg:top-full"></p>
+                    </div>
                     <x-input size="lg" name="arrival_time" label="Horário de chegada" type="time" :value="$trip->arrival_at?->format('H:i')" required />
                 </x-form-grid>
             </section>
@@ -102,5 +106,16 @@
             <x-button type="submit" class="sm:w-[330px]">{{ $trip->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
             <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]">Cancelar</x-button>
         </div>
+
+        @error('confirmed')
+            <x-dialog id="confirm-change" title="Mudar viagem já vendida" x-init="$el.showModal()">
+                {{ $message }} Se salvar, avise cada cliente sobre a mudança.
+
+                <x-slot:actions>
+                    <x-button variant="outline" @click="$el.closest('dialog').close()" autofocus>Cancelar</x-button>
+                    <x-button type="submit" name="confirmed" value="1">Salvar</x-button>
+                </x-slot:actions>
+            </x-dialog>
+        @enderror
     </form>
 </x-layouts.app>
