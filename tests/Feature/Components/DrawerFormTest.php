@@ -4,6 +4,7 @@ namespace Tests\Feature\Components;
 
 use App\Models\Client;
 use App\Models\Contract;
+use App\Models\Driver;
 use App\Models\Package;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -52,5 +53,22 @@ class DrawerFormTest extends TestCase
             ->assertSee('name="_method" value="PUT"', false)
             ->assertSee('<a href="'.url($module).'?search=maria&amp;page=1" aria-label="Fechar">', false)
             ->assertSee('Salvar alterações');
+    }
+
+    public function test_drawer_knows_when_there_is_something_to_discard(): void
+    {
+        $opensWithChanges = fn (string $path) => (bool) preg_match('/x-data="drawer\([^"]*, true\)"/', $this->get($path)->assertSee('x-data="drawer(', false)->getContent());
+
+        $this->assertFalse($opensWithChanges('/clients/create'));
+
+        // Depois de um erro, os campos têm o que foi digitado e ainda não foi salvo.
+        $this->from('/clients/create')->post('/clients', ['name' => 'Ana Paula']);
+        $this->assertTrue($opensWithChanges('/clients/create'));
+
+        // A foto recusada não deixa nada digitado.
+        $page = '/drivers/'.Driver::factory()->create()->id;
+
+        $this->from($page)->put("{$page}/photo", ['_method' => 'PUT', '_token' => 'x'])->assertSessionHasErrors('photo');
+        $this->assertFalse($opensWithChanges($page));
     }
 }

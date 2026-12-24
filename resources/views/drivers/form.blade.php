@@ -92,7 +92,7 @@
         </x-drawer.body>
 
         <x-drawer.footer>
-            <x-button type="submit">{{ $driver->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
+            <x-button type="submit" data-busy="Salvando…">{{ $driver->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
             <x-button variant="outline" :href="$listUrl">Cancelar</x-button>
         </x-drawer.footer>
     </form>

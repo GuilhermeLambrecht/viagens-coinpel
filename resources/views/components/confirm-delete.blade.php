@@ -17,7 +17,7 @@
         <form method="POST" :action="url" class="contents">
             @csrf
             @method('DELETE')
-            <x-button type="submit">Deletar</x-button>
+            <x-button type="submit" data-busy="Deletando…">Deletar</x-button>
         </form>
     </x-slot:actions>
 </x-dialog>
