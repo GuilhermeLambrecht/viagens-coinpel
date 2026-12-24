@@ -56,8 +56,10 @@ class FirstAccessTest extends TestCase
         $this->assertTrue(Hash::isHashed($user->refresh()->password));
     }
 
-    #[TestWith(['password', 'password', 'A nova senha deve ser diferente da senha provisória.'])]
+    #[TestWith(['provisoria1', 'provisoria1', 'A nova senha deve ser diferente da senha provisória.'])]
     #[TestWith(['curta', 'curta', 'O campo senha deve ter pelo menos 8 caracteres.'])]
+    #[TestWith(['so-letras', 'so-letras', 'O campo senha deve ter pelo menos uma letra e um número.'])]
+    #[TestWith(['12345678', '12345678', 'O campo senha deve ter pelo menos uma letra e um número.'])]
     #[TestWith(['nova-senha-1', 'nova-senha-2', 'A confirmação do campo senha não confere.'])]
     #[TestWith(['', '', 'O campo senha é obrigatório.'])]
     public function test_invalid_passwords_are_rejected(string $password, string $confirmation, string $message): void
@@ -83,7 +85,7 @@ class FirstAccessTest extends TestCase
 
     private function newUser(): User
     {
-        return User::factory()->withProvisionalPassword()->create();
+        return User::factory()->withProvisionalPassword()->create(['password' => 'provisoria1']);
     }
 
     /**

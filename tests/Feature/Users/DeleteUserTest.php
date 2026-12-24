@@ -37,7 +37,7 @@ class DeleteUserTest extends TestCase
     {
         $this->delete("/users/{$this->user->id}");
 
-        $this->post('/users', ['name' => 'Maria', 'email' => 'maria@example.com', 'password' => 'provisoria'])
+        $this->post('/users', ['name' => 'Maria', 'email' => 'maria@example.com', 'password' => 'provisoria1'])
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', ['email' => 'maria@example.com']);

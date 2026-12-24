@@ -63,7 +63,7 @@ class AccessLogTest extends TestCase
     {
         $user = User::factory()->withProvisionalPassword()->create(['name' => 'Maria Reis']);
 
-        $this->actingAs($user)->put('/first-access', ['password' => 'minha-senha', 'password_confirmation' => 'minha-senha'])->assertRedirect('/trips');
+        $this->actingAs($user)->put('/first-access', ['password' => 'minha-senha-1', 'password_confirmation' => 'minha-senha-1'])->assertRedirect('/trips');
 
         $activity = Activity::firstWhere('action', ActivityAction::Updated);
 

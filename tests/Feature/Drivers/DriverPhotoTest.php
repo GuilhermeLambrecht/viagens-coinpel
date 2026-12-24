@@ -91,7 +91,7 @@ class DriverPhotoTest extends TestCase
         $this->driver->replacePhoto(UploadedFile::fake()->image('foto.jpg'));
 
         $this->get('/drivers')->assertSee($this->driver->photoUrl());
-        $this->get($this->driver->photoUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($this->driver->photoUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'max-age=3600, private');
 
         $this->post('/logout');
         $this->get($this->driver->photoUrl())->assertRedirect('/login');

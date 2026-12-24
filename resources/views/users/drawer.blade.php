@@ -31,6 +31,9 @@
                 :placeholder="$user->exists ? 'Em branco, mantém a senha atual' : null"
                 :required="! $user->exists"
             />
+            @if ($isOwnAccount)
+                <x-input name="current_password" label="Senha atual" type="password" autocomplete="current-password" placeholder="Para mudar e-mail ou senha" />
+            @endif
         </x-drawer.body>
 
         <x-drawer.footer>

@@ -6,16 +6,14 @@ use App\Enums\ActivityAction;
 use App\Http\Requests\Concerns\LowercasesEmail;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\PasswordAttempts;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
     use LowercasesEmail;
-
-    private const MAX_ATTEMPTS = 5;
 
     protected function prepareForValidation(): void
     {
@@ -28,29 +26,31 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
 
     /**
-     * Tenta entrar. Depois de cinco erros seguidos, o acesso fica bloqueado por um minuto.
+     * Tenta entrar. Depois de muitos erros seguidos, é preciso esperar um minuto.
      */
     public function authenticate(): void
     {
-        if (RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
-            $this->fail('auth.throttle', ['seconds' => RateLimiter::availableIn($this->throttleKey())], status: 429);
+        $attempts = new PasswordAttempts($this->input('email'), $this->ip());
+
+        if ($message = $attempts->waitMessage()) {
+            $this->fail($message, status: 429);
         }
 
         if (! $this->attempt()) {
-            RateLimiter::hit($this->throttleKey());
+            $attempts->recordMistake();
 
             Activity::logAccess(ActivityAction::LoginFailed, null, "E-mail ou senha incorretos. E-mail digitado: {$this->input('email')}");
 
-            $this->fail('auth.failed');
+            $this->fail(__('auth.failed'));
         }
 
-        RateLimiter::clear($this->throttleKey());
+        $attempts->recordSuccess();
     }
 
     protected function attempt(): bool
@@ -66,22 +66,14 @@ class LoginRequest extends FormRequest
         if ($user->isBlocked()) {
             Activity::logAccess(ActivityAction::LoginFailed, $user, 'Usuário bloqueado');
 
-            $this->fail('auth.blocked');
+            $this->fail(__('auth.blocked'));
         }
 
         return true;
     }
 
-    /**
-     * @param  array<string, int>  $replace
-     */
-    private function fail(string $message, array $replace = [], int $status = 422): never
+    private function fail(string $message, int $status = 422): never
     {
-        throw ValidationException::withMessages(['email' => __($message, $replace)])->status($status);
-    }
-
-    private function throttleKey(): string
-    {
-        return $this->input('email').'|'.$this->ip();
+        throw ValidationException::withMessages(['email' => $message])->status($status);
     }
 }

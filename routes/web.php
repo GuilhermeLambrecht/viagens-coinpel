@@ -25,7 +25,8 @@ Route::middleware('guest')->group(function () {
 });
 
 // O auth.session encerra as sessões abertas de um usuário quando a senha dele é trocada.
-Route::middleware(['auth', 'auth.session', SaveOneAtATime::class, EnsureUserIsNotBlocked::class])->group(function () {
+// Com o no_store, o navegador não guarda as páginas. Sem ele, o botão "voltar" mostraria a última lista depois de sair.
+Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtATime::class, EnsureUserIsNotBlocked::class])->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('first-access', [FirstAccessController::class, 'edit'])->name('first-access.edit');
@@ -41,7 +42,7 @@ Route::middleware(['auth', 'auth.session', SaveOneAtATime::class, EnsureUserIsNo
         Route::resource('vehicles', VehicleController::class)->except('show');
 
         Route::resource('drivers', DriverController::class);
-        Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->name('drivers.photo.show');
+        Route::get('drivers/{driver}/photo', [DriverPhotoController::class, 'show'])->withoutMiddleware('cache.headers:no_store')->name('drivers.photo.show');
         Route::put('drivers/{driver}/photo', [DriverPhotoController::class, 'update'])->name('drivers.photo.update');
 
         Route::get('zip-codes/{zipCode}', ZipCodeController::class)->where('zipCode', '[0-9]{8}')->name('zip-codes.show');

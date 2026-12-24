@@ -96,6 +96,17 @@ class LoginTest extends TestCase
         $this->assertStringContainsString('Muitas tentativas de acesso.', $response->json('message'));
     }
 
+    public function test_the_limit_of_the_ip_address_also_applies_to_the_api(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 20) as $attempt) {
+            $this->post($attempt % 2 ? '/login' : '/api/login', ['email' => "pessoa{$attempt}@example.com", 'password' => 'errada']);
+        }
+
+        $this->post('/api/login', ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
+    }
+
     public function test_blocked_user_does_not_get_a_token(): void
     {
         $user = User::factory()->blocked()->create();
