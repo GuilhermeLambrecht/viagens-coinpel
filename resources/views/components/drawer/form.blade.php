@@ -21,6 +21,7 @@
         @csrf
         @if ($record->exists)
             @method('PUT')
+            <x-record-version :$record />
         @endif
 
         <x-drawer.body>{{ $slot }}</x-drawer.body>

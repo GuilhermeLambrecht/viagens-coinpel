@@ -275,7 +275,8 @@ class ChangeLogTest extends TestCase
 
         foreach (['clients' => Client::all(), 'vehicles' => Vehicle::all(), 'packages' => Package::all(), 'contracts' => Contract::all()] as $module => $records) {
             foreach ($records as $record) {
-                $this->put("/{$module}/{$record->id}", $record->toArray())->assertSessionHasNoErrors();
+                // O formulário de um pacote já vendido não envia a viagem nem os itens.
+                $this->put("/{$module}/{$record->id}", $module === 'packages' ? $record->only('name', 'price') : $record->toArray())->assertSessionHasNoErrors();
             }
         }
 
