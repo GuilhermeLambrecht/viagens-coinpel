@@ -12,6 +12,7 @@ use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -99,6 +100,24 @@ class Trip extends Model
     public function soldSeats(): HasMany
     {
         return $this->contracts()->whereNot('status', ContractStatus::Canceled);
+    }
+
+    /**
+     * Quem vai viajar, em ordem alfabética, com o que cada pessoa comprou.
+     *
+     * @return Collection<int, Contract>
+     */
+    public function passengerContracts(): Collection
+    {
+        return $this->soldSeats()->with(['client', 'package'])->orderByClient()->get();
+    }
+
+    /**
+     * Quanto somam os contratos desta viagem que estão nesta situação.
+     */
+    public function formattedSales(ContractStatus $status): string
+    {
+        return $this->formatPrice($this->contracts()->where('status', $status)->sum('price'));
     }
 
     /**

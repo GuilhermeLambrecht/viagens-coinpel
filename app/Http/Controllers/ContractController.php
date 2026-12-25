@@ -65,7 +65,7 @@ class ContractController extends Controller
     {
         $contract->update($request->validated());
 
-        return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato atualizado.');
+        return redirect($request->listUrl('contracts'))->with('success', 'Contrato atualizado.');
     }
 
     /**
@@ -73,7 +73,7 @@ class ContractController extends Controller
      */
     public function destroy(Request $request, Contract $contract): RedirectResponse
     {
-        $list = redirect()->route('contracts.index', $request->query());
+        $list = redirect($request->listUrl('contracts'));
 
         if ($contract->status === ContractStatus::Paid) {
             return $list->with('error', "O contrato de {$contract->description()} está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para \"Cancelado\".");
@@ -114,8 +114,7 @@ class ContractController extends Controller
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
             ->when($request->validated('seller'), fn ($query, $seller) => $query->where('seller_id', $seller))
             ->nextTripsFirst()
-            ->orderAlphabetically('(select clients.name from clients where clients.id = contracts.client_id)')
-            ->orderBy('id');
+            ->orderByClient();
 
         return view('contracts.index', [
             'contracts' => $this->paginate($query, 'contracts.index'),

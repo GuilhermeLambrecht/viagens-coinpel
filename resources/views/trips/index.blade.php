@@ -48,6 +48,10 @@
                 <x-table.cell label="Motorista"><span title="{{ $trip->driver->name }}">{{ Str::before($trip->driver->name, ' ') }}</span></x-table.cell>
                 <x-table.actions>
                     <x-row-actions.edit :url="route('trips.edit', ['trip' => $trip] + $query)">Editar viagem</x-row-actions.edit>
+                    <x-floating-item :href="route('trips.passengers', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.users class="size-6" /></x-slot:icon>
+                        Ver passageiros
+                    </x-floating-item>
                     @if ($trip->isForSale())
                         <x-row-actions.sell :url="route('contracts.create-for-trip', $trip)" />
                     @endif

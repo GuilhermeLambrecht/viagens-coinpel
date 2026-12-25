@@ -22,6 +22,13 @@ class AppServiceProvider extends ServiceProvider
             return (string) (is_array($value) ? $default : $value);
         });
 
+        // Para onde voltar depois de editar: a lista do módulo, com a mesma busca, ou os passageiros da viagem de onde a pessoa veio.
+        Request::macro('listUrl', function (string $module): string {
+            $passengersOf = $this->query('passengers_of');
+
+            return is_numeric($passengersOf['trip'] ?? null) ? route('trips.passengers', $passengersOf) : route("{$module}.index", $this->query());
+        });
+
         // O token da API começa com o id dele. Um id que não cabe no banco daria erro 500, e não acesso recusado.
         Sanctum::getAccessTokenFromRequestUsing(function (Request $request): ?string {
             $token = $request->bearerToken();
