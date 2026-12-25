@@ -96,9 +96,12 @@ class User extends Authenticatable
         return $this->blocked_at !== null;
     }
 
+    /**
+     * Quem já está bloqueado continua com a data em que saiu.
+     */
     public function block(): void
     {
-        $this->forceFill(['blocked_at' => now()])->save();
+        $this->forceFill(['blocked_at' => $this->blocked_at ?? now()])->save();
     }
 
     public function unblock(): void

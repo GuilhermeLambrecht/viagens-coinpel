@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 class LoginController extends Controller
 {
     /**
-     * Devolve um token que vale por 24 horas.
+     * Devolve um token que vale por 24 horas e apaga os que já venceram.
      */
     public function store(LoginRequest $request): JsonResponse
     {
@@ -29,6 +29,8 @@ class LoginController extends Controller
         }
 
         $access->authorize();
+
+        $user->tokens()->where('expires_at', '<=', now())->delete();
 
         $token = $user->createToken('api', expiresAt: now()->addDay());
 

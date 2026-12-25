@@ -4,6 +4,7 @@ namespace Tests\Feature\Activities;
 
 use App\Enums\ActivityAction;
 use App\Enums\ActivityModule;
+use App\Enums\Amenity;
 use App\Enums\ContractStatus;
 use App\Enums\LicenseCategory;
 use App\Enums\PackageItem;
@@ -138,6 +139,28 @@ class ChangeLogTest extends TestCase
 
         $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
         $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
+    }
+
+    public function test_other_order_of_the_same_options_is_not_a_change(): void
+    {
+        $vehicle = Vehicle::factory()->create(['amenities' => [Amenity::cases()[0], Amenity::cases()[1]]]);
+        $package = Package::factory()->create(['items' => [PackageItem::cases()[0], PackageItem::cases()[1]]]);
+        $activities = Activity::count();
+
+        $vehicle->update(['amenities' => [Amenity::cases()[1], Amenity::cases()[0]]]);
+        $package->update(['items' => [PackageItem::cases()[1], PackageItem::cases()[0]]]);
+
+        $this->assertSame($activities, Activity::count());
+    }
+
+    public function test_changing_to_a_driver_with_the_same_name_is_recorded(): void
+    {
+        [$first, $second] = Driver::factory()->count(2)->create(['name' => 'Carlos Silva']);
+        $trip = Trip::factory()->for($first)->create();
+
+        $trip->update(['driver_id' => $second->id]);
+
+        $this->assertSame('Motorista: de Carlos Silva para outro com o mesmo nome', $this->lastActivity()->details);
     }
 
     public function test_moving_a_package_between_trips_with_the_same_name_is_recorded(): void
