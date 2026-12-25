@@ -25,7 +25,7 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseCount('clients', 6);
         $this->assertDatabaseCount('vehicles', 5);
         $this->assertDatabaseCount('drivers', 5);
-        $this->assertDatabaseCount('trips', 18);
+        $this->assertDatabaseCount('trips', 19);
         $this->assertDatabaseCount('packages', 5);
         $this->assertDatabaseCount('contracts', 7);
 

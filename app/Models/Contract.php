@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ContractStatus;
+use App\Enums\TripStatus;
 use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A venda de um lugar em uma viagem para um cliente, por passagem avulsa ou por pacote.
@@ -34,6 +37,7 @@ class Contract extends Model
         'package_id',
         'seller_id',
         'price',
+        'discount',
         'status',
     ];
 
@@ -41,8 +45,19 @@ class Contract extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'discount' => 0,
         'status' => ContractStatus::Pending->value,
     ];
+
+    /**
+     * O que ainda não foi pago vai junto com o contrato. O que já foi recebido fica, e aí o banco não deixa apagar.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Contract $contract) {
+            $contract->payments()->pending()->delete();
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -51,6 +66,7 @@ class Contract extends Model
     {
         return [
             'price' => 'decimal:2',
+            'discount' => 'decimal:2',
             'status' => ContractStatus::class,
         ];
     }
@@ -92,6 +108,62 @@ class Contract extends Model
     }
 
     /**
+     * Do que vence primeiro ao último. O chaperone() entrega este contrato a cada pagamento, sem outra consulta.
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->chaperone()->orderBy('due_date')->orderBy('id');
+    }
+
+    /**
+     * O pagamento que vence primeiro, entre os que faltam.
+     *
+     * @return HasOne<Payment, $this>
+     */
+    public function nextPayment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->ofMany(['due_date' => 'min', 'id' => 'min'], fn (Builder $query) => $query->pending());
+    }
+
+    /**
+     * Um contrato ou uma viagem que foi cancelada não tem mais o que receber.
+     */
+    public function isCollectable(): bool
+    {
+        return $this->status === ContractStatus::Pending && $this->trip->status !== TripStatus::Canceled;
+    }
+
+    /**
+     * Em uma lista de contratos, usar with(['trip', 'nextPayment']).
+     */
+    public function isLate(): bool
+    {
+        return $this->isCollectable() && $this->nextPayment?->isLate();
+    }
+
+    /**
+     * Os mesmos contratos do isLate().
+     *
+     * @param  Builder<Contract>  $query
+     */
+    public function scopeLate(Builder $query): void
+    {
+        $query->where('status', ContractStatus::Pending)
+            ->whereRelation('trip', 'status', '<>', TripStatus::Canceled)
+            ->whereHas('payments', fn (Builder $query) => $query->pending()->where('due_date', '<', today()));
+    }
+
+    /**
+     * Ninguém marca um contrato como pago: ele fica assim quando não falta receber nada.
+     */
+    public function updateStatus(): void
+    {
+        $this->update(['status' => $this->payments()->pending()->exists() ? ContractStatus::Pending : ContractStatus::Paid]);
+    }
+
+    /**
      * Em ordem alfabética, pelo nome do cliente.
      *
      * @param  Builder<Contract>  $query
@@ -124,6 +196,11 @@ class Contract extends Model
         return $this->formatPrice($this->price);
     }
 
+    public function formattedDiscount(): ?string
+    {
+        return $this->formatPrice($this->discount);
+    }
+
     public function activityName(): string
     {
         return "o contrato de {$this->description()}";
@@ -137,6 +214,7 @@ class Contract extends Model
             'package_id' => $this->loggedField('Compra', $this->purchaseName()),
             'seller_id' => $this->loggedField('Vendido por', $this->sellerName()),
             'price' => $this->loggedField('Valor', $this->formattedPrice()),
+            'discount' => $this->loggedField('Desconto', $this->formattedDiscount()),
             'status' => $this->loggedField('Situação', $this->status->label()),
         ];
     }
