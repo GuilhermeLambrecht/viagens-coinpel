@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ContractRequest;
 use App\Http\Requests\ListContractsRequest;
+use App\Http\Requests\UpdateContractRequest;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Trip;
@@ -51,17 +52,17 @@ class ContractController extends Controller
 
     public function store(ContractRequest $request): RedirectResponse
     {
-        $request->saveClient()->contracts()->create($request->contractData());
+        $request->saveSale();
 
         return redirect()->route('contracts.index')->with('success', $request->hasNewClient() ? 'Cliente e contrato cadastrados.' : 'Contrato cadastrado.');
     }
 
     public function edit(ListContractsRequest $request, Contract $contract): View
     {
-        return $this->list($request, $contract);
+        return $this->list($request, $contract->load('payments.receiver'));
     }
 
-    public function update(ContractRequest $request, Contract $contract): RedirectResponse
+    public function update(UpdateContractRequest $request, Contract $contract): RedirectResponse
     {
         $contract->update($request->validated());
 
@@ -69,18 +70,18 @@ class ContractController extends Controller
     }
 
     /**
-     * Um contrato pago é o registro de um dinheiro que entrou, e um cancelado pode ter sido pago antes. Só o pendente pode ter sido um engano.
+     * O que já foi recebido é o registro de um dinheiro que entrou, e o cancelado conta uma venda desfeita. Só um contrato sem nada disso pode ter sido um engano.
      */
     public function destroy(Request $request, Contract $contract): RedirectResponse
     {
         $list = redirect($request->listUrl('contracts'));
 
-        if ($contract->status === ContractStatus::Paid) {
-            return $list->with('error', "O contrato de {$contract->description()} está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para \"Cancelado\".");
-        }
-
         if ($contract->status === ContractStatus::Canceled) {
             return $list->with('error', "O contrato de {$contract->description()} foi cancelado e fica guardado como histórico.");
+        }
+
+        if ($contract->payments()->received()->exists()) {
+            return $list->with('error', "O contrato de {$contract->description()} tem pagamento recebido e não pode ser deletado. Se o cliente desistiu, mude a situação para \"Cancelado\".");
         }
 
         $contract->delete();
@@ -108,9 +109,9 @@ class ContractController extends Controller
     private function list(ListContractsRequest $request, ?Contract $drawerContract = null): View
     {
         $query = Contract::query()
-            ->with(['client', 'trip', 'package'])
+            ->with(['client', 'trip', 'package', 'nextPayment'])
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
-            ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->validated('status'), fn ($query, $status) => $status === ContractStatus::LATE_FILTER ? $query->late() : $query->where('status', $status))
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
             ->when($request->validated('seller'), fn ($query, $seller) => $query->where('seller_id', $seller))
             ->nextTripsFirst()

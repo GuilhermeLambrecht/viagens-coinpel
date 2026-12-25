@@ -6,6 +6,7 @@ use App\Enums\Amenity;
 use App\Enums\ContractStatus;
 use App\Enums\LicenseCategory;
 use App\Enums\PackageItem;
+use App\Enums\PaymentMethod;
 use App\Enums\SeatType;
 use App\Enums\State;
 use App\Enums\TripRule;
@@ -15,6 +16,7 @@ use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -98,6 +100,7 @@ class DemoSeeder extends Seeder
         $this->trip('Praia do Cassino', TripRule::Tourism, 'Pelotas', 'Rio Grande', $day(8, 8), 1, 30, 310, 'Amanda Ribeiro');
         $this->trip('Beto Carrero', TripRule::Tourism, 'Pelotas', 'Balneário Camboriú', $day(14, 20), 12, 250, 203, 'João Pedro Alves');
         $this->trip('Missões', TripRule::Tourism, 'Pelotas', 'São Miguel das Missões', $day(21, 22), 9, 180.5, 202, 'Ricardo Nunes');
+        $this->trip('Foz do Iguaçu', TripRule::Tourism, 'Pelotas', 'Foz do Iguaçu', $day(100, 18), 17, 480, 203, 'João Pedro Alves');
         $this->trip('Fenadoce', TripRule::Tourism, 'São Lourenço do Sul', 'Pelotas', $day(30, 9), 1, 35, 204, 'Carlos Vinícius', TripStatus::Canceled);
 
         // Viagens de meses anteriores, para as Estatísticas terem o que mostrar.
@@ -120,13 +123,15 @@ class DemoSeeder extends Seeder
 
     private function createContracts(): void
     {
-        $this->contract('Ana Paula Martins', 'ChocoFest', ContractStatus::Paid, 'ChocoFest com hotel');
-        $this->contract('Bruno Silveira', 'ChocoFest', ContractStatus::Pending);
-        $this->contract('Thiago Ávila', 'ChocoFest', ContractStatus::Paid, 'ChocoFest com ingresso');
-        $this->contract('Helena Duarte', 'Beto Carrero', ContractStatus::Paid, 'Beto Carrero completo');
-        $this->contract('Marcos Duarte', 'Beto Carrero', ContractStatus::Pending, 'Beto Carrero completo');
-        $this->contract('Thiago Ávila', 'Missões', ContractStatus::Canceled, 'Missões com guia');
-        $this->contract('Rosa Teixeira', 'Fenadoce', ContractStatus::Paid, 'Fenadoce com ingresso');
+        [$pix, $card, $cash] = PaymentMethod::cases();
+
+        $this->contract('Ana Paula Martins', 'ChocoFest', 'ChocoFest com hotel', [[390, -10, $pix]]);
+        $this->contract('Bruno Silveira', 'ChocoFest', null, [[40, -1]]);
+        $this->contract('Thiago Ávila', 'ChocoFest', 'ChocoFest com ingresso', [[95, -10, $cash]]);
+        $this->contract('Helena Duarte', 'Beto Carrero', 'Beto Carrero completo', [[400, -10, $card], [400, -3, $card]], discount: 90);
+        $this->contract('Marcos Duarte', 'Beto Carrero', 'Beto Carrero completo', [[200, -10, $pix], [300, 4], [300, 14]], discount: 90);
+        $this->contract('Thiago Ávila', 'Missões', 'Missões com guia', [[420, 21]], isCanceled: true);
+        $this->contract('Rosa Teixeira', 'Fenadoce', 'Fenadoce com ingresso', [[60, -10, $cash]]);
     }
 
     private function client(string $name, string $birthDate, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
@@ -204,20 +209,40 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Sem pacote, é uma passagem avulsa. Quem vendeu é o primeiro administrador.
+     * Uma venda de dez dias atrás. Sem pacote, é uma passagem avulsa. Quem vendeu e recebeu é o primeiro administrador.
+     *
+     * @param  list<array{0: float, 1: int, 2?: PaymentMethod}>  $payments  Valor, dias a partir de hoje e, se já foi recebido, a forma.
      */
-    private function contract(string $clientName, string $tripName, ContractStatus $status, ?string $packageName = null): void
+    private function contract(string $clientName, string $tripName, ?string $packageName, array $payments, float $discount = 0, bool $isCanceled = false): void
     {
-        $trip = Trip::where('name', $tripName)->sole();
-        $package = $packageName ? Package::where('name', $packageName)->sole() : null;
+        $admin = User::min('id');
+        $isPaid = collect($payments)->every(fn (array $payment) => isset($payment[2]));
 
-        Contract::create([
+        $contract = Contract::forceCreate([
             'client_id' => Client::where('name', $clientName)->value('id'),
-            'trip_id' => $trip->id,
-            'package_id' => $package?->id,
-            'seller_id' => User::min('id'),
-            'price' => $package->price ?? $trip->ticket_price,
-            'status' => $status,
+            'trip_id' => Trip::where('name', $tripName)->value('id'),
+            'package_id' => $packageName ? Package::where('name', $packageName)->value('id') : null,
+            'seller_id' => $admin,
+            'price' => array_sum(array_column($payments, 0)),
+            'discount' => $discount,
+            'status' => match (true) {
+                $isCanceled => ContractStatus::Canceled,
+                $isPaid => ContractStatus::Paid,
+                default => ContractStatus::Pending,
+            },
+            'created_at' => now()->subDays(10),
         ]);
+
+        foreach ($payments as $payment) {
+            [$amount, $days, $method] = [...$payment, null];
+            $date = today()->addDays($days);
+
+            Payment::forceCreate([
+                'contract_id' => $contract->id,
+                'amount' => $amount,
+                'due_date' => $date,
+                ...$method ? ['method' => $method, 'received_at' => $date, 'receiver_id' => $admin] : [],
+            ]);
+        }
     }
 }

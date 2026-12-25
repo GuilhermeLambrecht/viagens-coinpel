@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Amenity;
 use App\Enums\PackageItem;
+use App\Models\Contract;
 use App\Models\Package;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -102,6 +103,20 @@ class ExpiredFormTest extends TestCase
 
         $this->assertStringNotContainsString('segredo', json_encode(session()->all()));
         $this->get($page)->assertSee('value="Maria"', false)->assertSee('Se tinha digitado uma senha, digite de novo.');
+    }
+
+    public function test_window_of_a_payment_does_not_come_back_filled(): void
+    {
+        $this->actingAs($this->user);
+
+        $contract = Contract::factory()->create();
+        $payment = $contract->payments()->sole();
+
+        $this->sendExpired('post', "/payments/{$payment->id}/receipt", ['payment_method' => 'cash'], from: '/contracts')->assertRedirect('/contracts');
+
+        // A mesma janela pode ser aberta para outro pagamento.
+        $this->get('/contracts')->assertSee(self::NOTHING_SAVED)->assertSee('<option value="cash" >Dinheiro</option>', false);
+        $this->assertFalse($payment->refresh()->isReceived());
     }
 
     public function test_data_never_shows_up_in_another_form(): void

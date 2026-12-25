@@ -21,7 +21,7 @@
                 'field appearance-none disabled:text-muted',
                 'pr-8' => $compact,
                 'pr-16' => ! $compact,
-                'h-[37px] pl-[15px]' => $size === 'sm',
+                'h-[37px] pl-[15px]' => in_array($size, ['sm', 'modal']),
                 'h-[45px] pl-[31px]' => $size === 'lg',
             ]) }}
         >

@@ -52,7 +52,7 @@ O `docker compose` sobe o banco de dados. O `composer setup` instala as dependê
 
 ### Dados de exemplo (opcional)
 
-O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 18 viagens, 5 pacotes e 7 contratos fictícios:
+O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 19 viagens, 5 pacotes e 7 contratos fictícios, com pagamentos recebidos, a vencer e um atrasado:
 
 ```bash
 php artisan db:seed --class=DemoSeeder
@@ -148,7 +148,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou e quem vendeu, e **Estatísticas** resume as viagens de cada ano |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, como ele paga e quem vendeu, e **Estatísticas** resume as viagens de cada ano |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -170,10 +170,10 @@ app/
 │   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez, formulário vencido ou desatualizado e texto inválido
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato, pagamento e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Regras da venda e da CNH, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
+└── Services/           Regras da venda, dos pagamentos e da CNH, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -188,7 +188,7 @@ tests/Feature/          Testes por módulo
 
 ## Banco de dados
 
-Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato de um cliente, feito por um usuário.
+Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato de um cliente, feito por um usuário e pago em uma ou mais vezes.
 
 ```mermaid
 erDiagram
@@ -199,6 +199,8 @@ erDiagram
     packages |o--o{ contracts : "é vendido em"
     clients ||--o{ contracts : "compra"
     users |o--o{ contracts : "vende"
+    contracts ||--o{ payments : "é pago em"
+    users |o--o{ payments : "recebe"
     users ||--o{ personal_access_tokens : "usa a API com"
 
     vehicles {
@@ -273,9 +275,20 @@ erDiagram
         bigint client_id FK
         bigint trip_id FK
         bigint package_id FK "vazio na passagem avulsa"
-        numeric price "valor no dia da venda"
+        numeric price "o que o cliente paga, já com o desconto"
         varchar status "pendente, pago ou cancelado"
         bigint seller_id FK "quem vendeu, vazio nos mais antigos"
+        numeric discount "desconto"
+    }
+
+    payments {
+        bigint id PK
+        bigint contract_id FK
+        numeric amount "valor"
+        date due_date "vencimento"
+        timestamp received_at "quando foi recebido, vazio se falta receber"
+        varchar method "pix, cartão ou dinheiro, vazio se falta receber"
+        bigint receiver_id FK "quem recebeu, vazio se falta receber"
     }
 
     users {
@@ -328,9 +341,13 @@ erDiagram
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. A data de nascimento serve para apontar quem é menor de idade. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
-- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só dá para receber os pagamentos ou cancelar, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato guarda quem fez a venda:** é quem estava no sistema na hora, sem campo para preencher e sem troca depois. Aparece ao abrir o contrato e no filtro **Vendido por**. A busca não procura por esse nome, porque a lista não o mostra: "ana" traria as vendas da Ana junto com as compras da cliente Ana. Ao abrir um contrato de antes dessa regra, aparece "Não informado".
-- **Só um contrato pendente pode ser deletado,** porque pode ser um engano. O pago registra um dinheiro que entrou, e o cancelado conta uma venda que foi desfeita.
+- **O cliente paga de uma vez ou em até 12 parcelas,** uma por mês, com desconto e entrada opcionais. A data de cada parcela pode mudar, mas a última vence até o dia da saída, para ninguém viajar devendo. As contas são em centavos, então a soma sempre bate com o contrato: R$ 100,00 em três vezes são 33,34, 33,33 e 33,33.
+- **Ninguém marca um contrato como pago.** Cada pagamento é recebido com a forma (Pix, cartão ou dinheiro), e o sistema guarda o dia e quem recebeu. Quando não falta nenhum, o contrato fica "Pago" sozinho. Um recebimento marcado por engano pode ser desfeito, e o log guarda as duas ações.
+- **Quem passou do vencimento aparece como "Atrasado"** na lista de contratos, que tem um filtro para isso, e nos passageiros da viagem. Se a viagem passar a sair antes, o que venceria depois passa a vencer no dia da saída. O sistema diz quantos pagamentos mudam antes de salvar.
+- **Contrato com pagamento recebido não pode ser deletado,** porque registra um dinheiro que entrou, nem o cancelado, que conta uma venda desfeita. Os outros podem, porque podem ser um engano.
+- **Contratos de antes dos pagamentos ganham um só, no valor todo.** O pago aparece como recebido na data da última mudança dele, sem a forma nem quem recebeu, e o pendente vence no dia da saída.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Cada viagem mostra quem vai nela.** Em **Ver passageiros**, no menu "..." da viagem, aparecem os lugares vendidos e livres, quanto já foi pago, quanto falta receber e os dados de cada passageiro. O contrato cancelado não entra. Se a viagem for cancelada, a tela continua mostrando quem precisa ser avisado e quanto já foi pago. Editar o contrato ou o cadastro de um passageiro volta para esta tela. O design não tem esta tela, então ela usa as peças das outras.
 - **A lista de embarque é feita para o papel,** com espaço para marcar quem embarcou. Ela vai na mão do motorista ou do guia, então não mostra valores nem quem está devendo. Não é o documento oficial da ANTT.

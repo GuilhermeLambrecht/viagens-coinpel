@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Trip extends Model
 {
@@ -109,15 +110,53 @@ class Trip extends Model
      */
     public function passengerContracts(): Collection
     {
-        return $this->soldSeats()->with(['client', 'package'])->orderByClient()->get();
+        return $this->soldSeats()->with(['client', 'trip', 'package', 'nextPayment'])->orderByClient()->get();
     }
 
     /**
-     * Quanto somam os contratos desta viagem que estão nesta situação.
+     * Os pagamentos de quem vai viajar. O que foi pago em um contrato cancelado não entra.
+     *
+     * @return HasManyThrough<Payment, Contract, $this>
      */
-    public function formattedSales(ContractStatus $status): string
+    public function payments(): HasManyThrough
     {
-        return $this->formatPrice($this->contracts()->where('status', $status)->sum('price'));
+        return $this->hasManyThrough(Payment::class, Contract::class)->whereNot('contracts.status', ContractStatus::Canceled);
+    }
+
+    public function formattedReceived(): string
+    {
+        return $this->formatPrice($this->payments()->received()->sum('amount'));
+    }
+
+    public function formattedToReceive(): string
+    {
+        return $this->formatPrice($this->payments()->pending()->sum('amount'));
+    }
+
+    /**
+     * @return HasManyThrough<Payment, Contract, $this>
+     */
+    public function paymentsDueAfter(CarbonInterface $departure): HasManyThrough
+    {
+        return $this->payments()->pending()->where('due_date', '>', $departure->toDateString());
+    }
+
+    /**
+     * Ninguém viaja devendo: se a viagem passa a sair antes, o que venceria depois passa a vencer no dia da saída.
+     *
+     * @return int Quantos pagamentos mudaram.
+     */
+    public function bringPaymentsForward(): int
+    {
+        if ($this->status === TripStatus::Canceled) {
+            return 0;
+        }
+
+        return $this->paymentsDueAfter($this->departure_at)
+            ->with(['contract.client', 'contract.trip'])
+            ->get()
+            ->each(fn (Payment $payment) => $payment->update(['due_date' => $this->departure_at->toDateString()]))
+            ->count();
     }
 
     /**

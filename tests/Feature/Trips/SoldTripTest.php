@@ -4,7 +4,9 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\ContractStatus;
 use App\Enums\TripStatus;
+use App\Models\Activity;
 use App\Models\Contract;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -168,6 +170,48 @@ class SoldTripTest extends TestCase
         $this->put($this->url(), $this->data(['destination' => 'Canela', 'name' => '']))
             ->assertSessionHasErrors('name')
             ->assertSessionDoesntHaveErrors('confirmed');
+    }
+
+    public function test_nobody_travels_owing_when_the_trip_leaves_earlier(): void
+    {
+        $this->sell(2, ContractStatus::Pending);
+        $this->sell(1);
+        $this->sell(1, ContractStatus::Canceled);
+
+        $dueDates = fn () => Payment::query()->orderBy('id')->pluck('due_date')->map->toDateString()->all();
+        $earlier = $this->data(['departure_date' => '2026-12-26', 'arrival_date' => '2026-12-26']);
+
+        // O aviso vem antes, porque os vencimentos não voltam sozinhos.
+        $this->put($this->url(), $earlier)->assertSessionHasErrors(['confirmed' => '3 pessoas já compraram esta viagem. 2 pagamentos vão passar a vencer no novo dia da saída.']);
+        $this->assertSame(['2026-12-28', '2026-12-28', '2026-12-28', '2026-12-28'], $dueDates());
+
+        $this->put($this->url(), [...$earlier, 'confirmed' => '1'])->assertSessionHas('success', 'Viagem atualizada. 2 pagamentos passaram a vencer no dia da saída.');
+
+        // O que já foi recebido e o contrato cancelado ficam como estavam.
+        $this->assertSame(['2026-12-26', '2026-12-26', '2026-12-28', '2026-12-28'], $dueDates());
+        $this->assertSame('Vencimento: de 28/12/2026 para 26/12/2026', Activity::latest('id')->value('details'));
+
+        // O que já vence no dia da saída não conta de novo.
+        $this->put($this->url(), $earlier)->assertSessionHas('success', 'Viagem atualizada.');
+
+        // Com a saída mais tarde, o combinado com o cliente não muda.
+        $this->put($this->url(), $this->data(['departure_date' => '2026-12-30', 'arrival_date' => '2026-12-30', 'confirmed' => '1']))->assertSessionHas('success', 'Viagem atualizada.');
+        $this->assertSame(['2026-12-26', '2026-12-26', '2026-12-28', '2026-12-28'], $dueDates());
+    }
+
+    public function test_due_dates_do_not_change_in_a_trip_that_is_canceled(): void
+    {
+        $this->sell(1, ContractStatus::Pending);
+
+        $canceled = $this->data(['status' => 'canceled', 'departure_date' => '2026-12-26', 'arrival_date' => '2026-12-26']);
+
+        $this->put($this->url(), $canceled)->assertSessionHasErrors(['confirmed' => '1 pessoa já comprou esta viagem.']);
+        $this->put($this->url(), [...$canceled, 'confirmed' => '1'])->assertSessionHas('success', 'Viagem atualizada.');
+        $this->assertSame('2026-12-28', Payment::sole()->due_date->toDateString());
+
+        // Se ela voltar, o prazo volta a valer.
+        $this->put($this->url(), $this->data(['departure_date' => '2026-12-26', 'arrival_date' => '2026-12-26', 'confirmed' => '1']))->assertSessionHas('success', 'Viagem atualizada. 1 pagamento passou a vencer no dia da saída.');
+        $this->assertSame('2026-12-26', Payment::sole()->due_date->toDateString());
     }
 
     private function sell(int $seats, ContractStatus $status = ContractStatus::Paid): void

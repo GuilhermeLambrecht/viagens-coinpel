@@ -13,7 +13,7 @@ class ListContractsRequest extends ListRequest
     protected function filters(): array
     {
         return [
-            'status' => ['nullable', Rule::enum(ContractStatus::class)],
+            'status' => ['nullable', Rule::in(array_keys(ContractStatus::filterOptions()))],
             'trip_status' => ['nullable', Rule::enum(TripStatus::class)],
             'seller' => $this->userFilter(),
         ];

@@ -19,9 +19,9 @@ trait ValidatesPrice
     /**
      * @return list<string>
      */
-    private function priceRules(): array
+    private function priceRules(string $presence = 'required'): array
     {
-        return ['bail', 'required', 'decimal:0,2', 'between:0,99999.99'];
+        return ['bail', $presence, 'decimal:0,2', 'between:0,99999.99'];
     }
 
     /**

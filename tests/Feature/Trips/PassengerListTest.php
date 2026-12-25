@@ -198,7 +198,7 @@ class PassengerListTest extends TestCase
 
         $this->put("/clients/{$client->id}?{$origin}", [...$client->toArray(), 'city' => 'Rio Grande'])->assertRedirect($passengers)->assertSessionHas('success', 'Cliente atualizado.');
         $this->delete("/clients/{$client->id}?{$origin}")->assertRedirect($passengers)->assertSessionHas('error');
-        $this->put("/contracts/{$contract->id}?{$origin}", ['status' => 'paid'])->assertRedirect($passengers)->assertSessionHas('success', 'Contrato atualizado.');
+        $this->put("/contracts/{$contract->id}?{$origin}", ['status' => 'canceled'])->assertRedirect($passengers)->assertSessionHas('success', 'Contrato atualizado.');
         $this->delete("/contracts/{$contract->id}?{$origin}")->assertRedirect($passengers)->assertSessionHas('error');
     }
 
@@ -210,7 +210,7 @@ class PassengerListTest extends TestCase
     {
         $contract = $this->sell('Ana Martins');
 
-        $this->put("/contracts/{$contract->id}?{$origin}", ['status' => 'paid'])->assertRedirectContains('/contracts?passengers_of');
+        $this->put("/contracts/{$contract->id}?{$origin}", ['status' => 'canceled'])->assertRedirectContains('/contracts?passengers_of');
     }
 
     #[TestWith(['passengers'])]

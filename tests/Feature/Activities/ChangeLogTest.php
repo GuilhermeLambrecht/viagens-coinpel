@@ -13,6 +13,7 @@ use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -125,9 +126,32 @@ class ChangeLogTest extends TestCase
     {
         $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for(Trip::factory()->create(['name' => 'ChocoFest']))->create();
 
-        $this->put("/contracts/{$contract->id}", ['status' => ContractStatus::Paid->value])->assertSessionHasNoErrors();
+        $this->put("/contracts/{$contract->id}", ['status' => ContractStatus::Canceled->value])->assertSessionHasNoErrors();
         $this->assertSame('Editou o contrato de Ana Martins na viagem ChocoFest', $this->lastActivity()->description);
-        $this->assertSame('Situação: de Pendente para Pago', $this->lastActivity()->details);
+        $this->assertSame('Situação: de Pendente para Cancelado', $this->lastActivity()->details);
+    }
+
+    public function test_payment_received_and_undone_are_recorded(): void
+    {
+        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for(Trip::factory()->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00']))->create(['price' => 390]);
+        $payment = $contract->payments()->sole();
+        $name = 'o pagamento de R$ 390,00 de Ana Martins na viagem ChocoFest';
+        $last = fn (int $count) => Activity::latest('id')->take($count)->get()->map(fn (Activity $activity) => [$activity->module, $activity->action, $activity->description, $activity->details])->all();
+
+        $this->put("/payments/{$payment->id}", ['due_date' => '2026-12-26'])->assertSessionHas('success');
+        $this->assertSame([[ActivityModule::Payments, ActivityAction::Updated, "Editou {$name}", 'Vencimento: de 28/12/2026 para 26/12/2026']], $last(1));
+
+        $this->post("/payments/{$payment->id}/receipt", ['payment_method' => 'pix'])->assertSessionHas('success');
+        $this->assertSame([
+            [ActivityModule::Contracts, ActivityAction::Updated, 'Editou o contrato de Ana Martins na viagem ChocoFest', 'Situação: de Pendente para Pago'],
+            [ActivityModule::Payments, ActivityAction::Received, "Recebeu {$name}", 'Recebido em 23/12/2026, Pix, por Pedro Costa'],
+        ], $last(2));
+
+        $this->delete("/payments/{$payment->id}/receipt")->assertSessionHas('success');
+        $this->assertSame([
+            [ActivityModule::Contracts, ActivityAction::Updated, 'Editou o contrato de Ana Martins na viagem ChocoFest', 'Situação: de Pago para Pendente'],
+            [ActivityModule::Payments, ActivityAction::ReceiptUndone, "Marcou como não recebido {$name}", 'Recebido em 23/12/2026, Pix, por Pedro Costa'],
+        ], $last(2));
     }
 
     public function test_what_was_deleted_stays_in_the_log(): void
@@ -138,7 +162,7 @@ class ChangeLogTest extends TestCase
         $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
 
         $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
-        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
+        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nDesconto: R$ 0,00\nSituação: Pendente", $this->lastActivity()->details);
     }
 
     public function test_other_order_of_the_same_options_is_not_a_change(): void
@@ -262,6 +286,7 @@ class ChangeLogTest extends TestCase
     #[TestWith([Contract::class])]
     #[TestWith([Driver::class, ['photo_path']])]
     #[TestWith([Package::class])]
+    #[TestWith([Payment::class, [], ['contract_id', 'amount']])]
     #[TestWith([Trip::class])]
     #[TestWith([User::class, [], ['must_change_password']])]
     #[TestWith([Vehicle::class])]

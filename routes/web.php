@@ -10,6 +10,8 @@ use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
@@ -65,6 +67,11 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::resource('contracts', ContractController::class)->except('show');
         Route::get('trips/{trip}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-trip');
         Route::get('clients/{client}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-client');
+
+        // Um pagamento nasce com a venda e some com o contrato. Aqui, só muda o vencimento ou o recebimento.
+        Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
+        Route::post('payments/{payment}/receipt', [PaymentReceiptController::class, 'store'])->name('payments.receive');
+        Route::delete('payments/{payment}/receipt', [PaymentReceiptController::class, 'destroy'])->name('payments.undo-receipt');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
 
