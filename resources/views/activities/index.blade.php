@@ -5,8 +5,7 @@
                 <x-toolbar.filter name="user" label="Quem" :options="$users" />
                 <x-toolbar.filter name="action" label="O que fez" placeholder="Tudo" :options="App\Enums\ActivityAction::options()" />
                 <x-toolbar.filter name="module" label="Onde" :options="App\Enums\ActivityModule::options()" />
-                <x-toolbar.date name="from" label="De" />
-                <x-toolbar.date name="until" label="Até" />
+                <x-toolbar.period />
             </x-slot:filters>
         </x-toolbar>
     </x-slot:toolbar>

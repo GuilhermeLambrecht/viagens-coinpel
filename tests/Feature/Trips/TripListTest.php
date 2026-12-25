@@ -70,7 +70,20 @@ class TripListTest extends TestCase
         }
     }
 
+    public function test_period_that_ends_before_it_starts_is_explained(): void
+    {
+        // O navegador já avisa antes de enviar, mesmo com o painel fechado.
+        $this->get('/trips')->assertSee(':min="from"', false)->assertSee('@invalid.capture="open || ', false);
+
+        $this->get('/trips?from=2026-12-29&until=2026-12-28')->assertRedirect('/trips')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+
+        $this->get('/activities?from=2026-12-29&until=2026-12-28')->assertRedirect('/activities')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+    }
+
     #[TestWith(['from=28/12/2026'])]
+    #[TestWith(['from=28/12/2026&until=2026-12-28'])]
     #[TestWith(['until=0026-12-28'])]
     #[TestWith(['until[]=2026-12-28'])]
     public function test_invalid_period_shows_the_whole_list_with_a_warning(string $filter): void

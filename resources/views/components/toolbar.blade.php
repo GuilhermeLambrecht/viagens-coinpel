@@ -7,8 +7,14 @@
     @endif
 
     @if ($filters)
-        {{-- Encolhe em telas muito estreitas, para o botão e o painel não saírem da tela. --}}
-        <x-dropdown class="relative max-w-28 grow">
+        {{--
+            Encolhe em telas muito estreitas, para o botão e o painel não saírem da tela.
+            Com uma data errada no painel fechado, o navegador seguraria a busca sem dizer nada. O painel abre e mostra o motivo.
+        --}}
+        <x-dropdown
+            class="relative max-w-28 grow"
+            @invalid.capture="open || $nextTick(() => requestAnimationFrame(() => $event.target.reportValidity())); open = true"
+        >
             <x-slot:trigger>
                 <x-button variant="light" class="w-full font-medium" x-bind="toggle">
                     Filtrar
