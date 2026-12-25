@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Models\Activity;
 use App\Models\Client;
 use App\Models\Contract;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -44,7 +45,7 @@ class SaveOneAtATimeTest extends TestCase
         // Em vez de esperar para sempre, o teste desiste logo.
         DB::statement("set local lock_timeout = '100ms'");
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertServerError();
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertServerError();
         $this->assertSame(ContractStatus::Pending, $contract->refresh()->status);
 
         // Abrir uma página não espera ninguém.
@@ -53,8 +54,8 @@ class SaveOneAtATimeTest extends TestCase
         $other->rollBack();
         $other->disconnect();
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
-        $this->assertSame(ContractStatus::Paid, $contract->refresh()->status);
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertSessionHasNoErrors();
+        $this->assertSame(ContractStatus::Canceled, $contract->refresh()->status);
     }
 
     public function test_the_record_is_checked_as_it_is_after_the_wait(): void
@@ -63,8 +64,19 @@ class SaveOneAtATimeTest extends TestCase
 
         $this->duringTheWait(fn () => Contract::query()->update(['status' => ContractStatus::Canceled]));
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasErrors('status');
+        $this->put("/contracts/{$contract->id}", ['status' => 'pending'])->assertSessionHasErrors('status');
         $this->assertSame(ContractStatus::Canceled, $contract->refresh()->status);
+    }
+
+    public function test_two_people_cannot_receive_the_same_payment(): void
+    {
+        $payment = Contract::factory()->create()->payments()->sole();
+        $first = User::factory()->create();
+
+        $this->duringTheWait(fn () => Payment::query()->whereKey($payment->id)->update(['received_at' => now(), 'method' => 'cash', 'receiver_id' => $first->id]));
+
+        $this->post("/payments/{$payment->id}/receipt", ['payment_method' => 'pix'])->assertSessionHas('error', Payment::NOT_COLLECTABLE);
+        $this->assertTrue($payment->refresh()->receiver->is($first));
     }
 
     public function test_two_administrators_cannot_block_each_other_at_the_same_time(): void
@@ -87,7 +99,7 @@ class SaveOneAtATimeTest extends TestCase
 
         $this->duringTheWait(fn () => User::query()->whereKey($this->user->id)->update(['password' => Hash::make('outra-senha-1')]));
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertRedirect('/login');
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertRedirect('/login');
         $this->assertSame(ContractStatus::Pending, $contract->refresh()->status);
     }
 
@@ -102,7 +114,7 @@ class SaveOneAtATimeTest extends TestCase
             'new_client' => '1',
             ...Client::factory()->raw(['name' => 'Ana Paula', 'state' => 'RS']),
             'purchase' => (string) $trip->id,
-            'status' => 'pending',
+            'due_dates' => [today()->format('Y-m-d')],
         ]);
 
         $this->assertSame('Falha no meio da venda.', $response->assertServerError()->exception->getMessage());

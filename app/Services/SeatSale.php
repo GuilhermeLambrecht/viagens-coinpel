@@ -61,6 +61,11 @@ class SeatSale
         return $this->package ? $this->package->formattedPrice() : $this->trip->formattedTicketPrice();
     }
 
+    private function amount(): string
+    {
+        return $this->package->price ?? $this->trip->ticket_price;
+    }
+
     /**
      * O que o cliente precisa saber antes de comprar. A tela mostra estes dados e os devolve junto com a venda.
      *
@@ -105,16 +110,33 @@ class SeatSale
     }
 
     /**
-     * O valor é copiado para o contrato, então não muda se o pacote ou a passagem mudar de preço depois.
+     * Como o cliente vai pagar. O valor é copiado para o contrato, então não muda se o pacote ou a passagem mudar de preço depois.
      *
+     * @param  list<string>  $dueDates
+     */
+    public function paymentPlan(?string $discount, ?string $downPayment, array $dueDates): PaymentPlan
+    {
+        return new PaymentPlan($this->amount(), $discount, $downPayment, $dueDates, $this->trip->departure_at);
+    }
+
+    /**
+     * O que a tela usa para dividir os pagamentos: o preço em centavos e o último dia para pagar.
+     *
+     * @return array{price: int, lastDay: string}
+     */
+    public function paymentTerms(): array
+    {
+        return [
+            'price' => (int) round((float) $this->amount() * 100),
+            'lastDay' => $this->trip->departure_at->toDateString(),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function contractData(): array
     {
-        return [
-            'trip_id' => $this->trip->id,
-            'package_id' => $this->package?->id,
-            'price' => $this->package->price ?? $this->trip->ticket_price,
-        ];
+        return ['trip_id' => $this->trip->id, 'package_id' => $this->package?->id];
     }
 }

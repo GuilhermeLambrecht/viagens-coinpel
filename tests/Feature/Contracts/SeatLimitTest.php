@@ -63,7 +63,7 @@ class SeatLimitTest extends TestCase
     public function test_trip_that_filled_up_during_the_sale_must_be_chosen_again(): void
     {
         $this->sell(2);
-        $page = fn () => $this->from('/contracts/create')->followingRedirects()->post('/contracts', [...$this->validData(), 'status' => '']);
+        $page = fn () => $this->from('/contracts/create')->followingRedirects()->post('/contracts', [...$this->validData(), 'client_id' => '']);
         $chosen = '<option value="'.$this->trip->id.'" selected>';
 
         $page()->assertSee($chosen, false);
@@ -101,7 +101,7 @@ class SeatLimitTest extends TestCase
     {
         $contract = $this->sell(3);
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
+        $this->post("/payments/{$contract->nextPayment->id}/receipt", ['payment_method' => 'cash'])->assertSessionHas('success');
         $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertSessionHasNoErrors();
 
         $this->assertSame(1, $this->trip->seatsLeft());
@@ -125,7 +125,7 @@ class SeatLimitTest extends TestCase
         return [
             'client_id' => Client::factory()->create()->id,
             'purchase' => $this->trip->id,
-            'status' => 'pending',
+            'due_dates' => ['2026-12-28'],
         ];
     }
 }

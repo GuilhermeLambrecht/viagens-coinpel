@@ -58,7 +58,7 @@ class ContractFormTest extends TestCase
         $this->assertTrue($contract->trip->is($this->trip));
         $this->assertTrue($contract->package->is($this->package));
         $this->assertSame('390.00', $contract->price);
-        $this->assertSame(ContractStatus::Paid, $contract->status);
+        $this->assertSame(ContractStatus::Pending, $contract->status);
     }
 
     public function test_single_ticket_is_sold_for_the_price_of_the_trip(): void
@@ -82,14 +82,13 @@ class ContractFormTest extends TestCase
 
     public function test_all_fields_are_required(): void
     {
-        $this->post('/contracts')->assertSessionHasErrors(['client_id', 'purchase', 'status']);
+        $this->post('/contracts')->assertSessionHasErrors(['client_id', 'purchase']);
     }
 
     #[TestWith(['client_id', '999999'])]
     #[TestWith(['purchase', 'abc'])]
     #[TestWith(['purchase', '5-'])]
     #[TestWith(['purchase', ['5']])]
-    #[TestWith(['status', 'gratis'])]
     public function test_invalid_values_are_rejected(string $field, mixed $value): void
     {
         $this->post('/contracts', $this->validData([$field => $value]))->assertSessionHasErrors($field);
@@ -185,34 +184,37 @@ class ContractFormTest extends TestCase
         $this->post('/contracts', $this->validData())->assertSessionHasNoErrors();
     }
 
-    public function test_after_the_sale_only_the_status_changes(): void
+    public function test_after_the_sale_the_contract_can_only_be_canceled(): void
     {
         $contract = Contract::factory()->for($this->client)->for($this->trip)->create(['price' => 40]);
 
-        $this->put("/contracts/{$contract->id}?status=pending&page=2", $this->validData(['client_id' => Client::factory()->create()->id, 'price' => 1]))
+        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])
+            ->assertSessionHasErrors(['status' => 'A situação muda sozinha quando os pagamentos são recebidos. Aqui, só dá para cancelar.']);
+
+        $this->put("/contracts/{$contract->id}?status=pending&page=2", $this->validData(['status' => 'canceled', 'client_id' => Client::factory()->create()->id, 'price' => 1, 'discount' => '10,00']))
             ->assertRedirect('/contracts?status=pending&page=2')
             ->assertSessionHas('success', 'Contrato atualizado.');
 
         $contract->refresh();
 
-        $this->assertSame(ContractStatus::Paid, $contract->status);
+        $this->assertSame(ContractStatus::Canceled, $contract->status);
         $this->assertTrue($contract->client->is($this->client));
         $this->assertNull($contract->package);
-        $this->assertSame('40.00', $contract->price);
+        $this->assertSame(['40.00', '0.00'], [$contract->price, $contract->discount]);
     }
 
     public function test_contract_keeps_who_sold_it(): void
     {
         $other = User::factory()->create(['name' => 'João Lima']);
 
-        $this->post('/contracts', $this->validData(['status' => 'pending', 'seller_id' => $other->id]))->assertSessionHasNoErrors();
+        $this->post('/contracts', $this->validData(['seller_id' => $other->id]))->assertSessionHasNoErrors();
 
         $contract = Contract::sole();
         $this->assertTrue($contract->seller->is($this->seller));
 
-        $this->actingAs($other)->put("/contracts/{$contract->id}", ['status' => 'paid', 'seller_id' => $other->id])->assertSessionHasNoErrors();
+        $this->actingAs($other)->put("/contracts/{$contract->id}", ['status' => 'canceled', 'seller_id' => $other->id])->assertSessionHasNoErrors();
 
-        $this->assertSame(ContractStatus::Paid, $contract->refresh()->status);
+        $this->assertSame(ContractStatus::Canceled, $contract->refresh()->status);
         $this->assertTrue($contract->seller->is($this->seller));
         $this->get("/contracts/{$contract->id}/edit")->assertSeeInOrder(['Vendido por:', 'Maria Reis', 'Situação:']);
     }
@@ -222,7 +224,7 @@ class ContractFormTest extends TestCase
         $contract = Contract::factory()->create(['seller_id' => null]);
 
         $this->get("/contracts/{$contract->id}/edit")->assertSeeInOrder(['Vendido por:', 'Não informado']);
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertSessionHasNoErrors();
 
         $this->assertNull($contract->refresh()->seller);
     }
@@ -260,14 +262,13 @@ class ContractFormTest extends TestCase
         $this->post('/contracts', $this->validData())->assertSessionHasNoErrors();
     }
 
-    public function test_new_sale_cannot_start_canceled(): void
+    #[TestWith(['canceled'])]
+    #[TestWith(['paid'])]
+    public function test_status_of_a_new_sale_comes_from_the_payments(string $status): void
     {
-        // "Cancelado" só aparece no filtro da lista, que fica atrás da gaveta.
-        $canceledOptions = fn (string $url) => substr_count($this->get($url)->getContent(), 'Cancelado</option>');
-        $this->assertSame($canceledOptions('/contracts'), $canceledOptions('/contracts/create'));
+        $this->post('/contracts', $this->validData(['status' => $status]))->assertSessionHasNoErrors();
 
-        $this->post('/contracts', $this->validData(['status' => 'canceled']))->assertSessionHasErrors('status');
-        $this->assertDatabaseEmpty('contracts');
+        $this->assertSame(ContractStatus::Pending, Contract::sole()->status);
     }
 
     #[TestWith([['ticket_price' => 80], 'Valor: R$ 80,00'])]
@@ -330,7 +331,8 @@ class ContractFormTest extends TestCase
     {
         $contract = Contract::factory()->for($this->tripLeavingAt('2026-12-20 08:00'))->create();
 
-        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
+        $this->post("/payments/{$contract->nextPayment->id}/receipt", ['payment_method' => 'pix'])->assertSessionHas('success');
+        $this->assertSame(ContractStatus::Paid, $contract->refresh()->status);
     }
 
     public function test_what_was_chosen_comes_back_after_an_error(): void
@@ -340,8 +342,7 @@ class ContractFormTest extends TestCase
         $this->from('/contracts/create')->followingRedirects()
             ->post('/contracts', $this->validData(['client_id' => '']))
             ->assertSee('Escolha um cliente da lista.')
-            ->assertSee('<option value="'.$purchase.'" selected>', false)
-            ->assertSee('<option value="paid" selected>', false);
+            ->assertSee('<option value="'.$purchase.'" selected>', false);
     }
 
     /**
@@ -372,7 +373,7 @@ class ContractFormTest extends TestCase
         return [
             'client_id' => $this->client->id,
             'purchase' => "{$this->trip->id}-{$this->package->id}",
-            'status' => 'paid',
+            'due_dates' => ['2026-12-23'],
             ...$overrides,
         ];
     }

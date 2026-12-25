@@ -187,7 +187,7 @@ class ChooseClientTest extends TestCase
     {
         $this->client->update(['birth_date' => null]);
 
-        $this->post('/contracts', ['client_id' => $this->client->id, 'purchase' => $this->trip->id, 'status' => 'paid'])->assertSessionHasNoErrors();
+        $this->post('/contracts', ['client_id' => $this->client->id, 'purchase' => $this->trip->id, 'due_dates' => ['2026-12-28']])->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('contracts', 1);
     }
@@ -244,7 +244,7 @@ class ChooseClientTest extends TestCase
         $page = "/trips/{$this->trip->id}/contracts/create";
         $send = fn (array $data) => $this->withHeader('referer', url($page))->post('/contracts', ['_token' => 'vencido', ...$data])->assertRedirect($page);
 
-        $send(['client_search' => 'Ana Paula Martins', 'client_id' => (string) $this->client->id, 'purchase' => '', 'status' => 'paid']);
+        $send(['client_search' => 'Ana Paula Martins', 'client_id' => (string) $this->client->id, 'purchase' => '']);
         $this->assertChosen($this->client, $this->get($page)->assertDontSee('selected>Passagem avulsa', false));
 
         $send($this->newClient());
@@ -264,7 +264,7 @@ class ChooseClientTest extends TestCase
         // A tela mostra o valor novo, mas envia o de antes, que é o que o cliente ouviu.
         $expire();
         $this->trip->update(['ticket_price' => 80]);
-        $this->get($page)->assertSee('Passagem avulsa - R$ 80,00')->assertSee(Js::from($sale)->toHtml(), false);
+        $this->get($page)->assertSee('Passagem avulsa - R$ 80,00')->assertSee($this->encoded(['unchecked' => $sale]), false);
 
         $expire();
         $this->trip->update(['status' => TripStatus::Canceled]);
@@ -310,7 +310,7 @@ class ChooseClientTest extends TestCase
             'city' => 'Pelotas',
             'state' => 'RS',
             'purchase' => $this->trip->id,
-            'status' => 'paid',
+            'due_dates' => ['2026-12-28'],
             ...$overrides,
         ];
     }

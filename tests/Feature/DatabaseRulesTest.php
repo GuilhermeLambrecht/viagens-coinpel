@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ContractStatus;
 use App\Models\Contract;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use Closure;
@@ -41,6 +42,8 @@ class DatabaseRulesTest extends TestCase
     #[TestWith(['trips', Contract::class, 'trip_id'])]
     #[TestWith(['packages', Contract::class, 'package_id'])]
     #[TestWith(['users', Contract::class, 'seller_id'])]
+    #[TestWith(['contracts', Payment::class, 'contract_id'])]
+    #[TestWith(['users', Payment::class, 'receiver_id'])]
     #[TestWith(['trips', Package::class, 'trip_id'])]
     #[TestWith(['vehicles', Trip::class, 'vehicle_id'])]
     #[TestWith(['drivers', Trip::class, 'driver_id'])]
@@ -49,6 +52,7 @@ class DatabaseRulesTest extends TestCase
         $record = $usedBy::factory()->create(match ($column) {
             'package_id' => ['package_id' => Package::factory()],
             'seller_id' => ['seller_id' => User::factory()],
+            'receiver_id' => ['receiver_id' => User::factory()],
             default => [],
         });
 
@@ -56,6 +60,16 @@ class DatabaseRulesTest extends TestCase
 
         $this->assertModelExists($record);
         $this->assertDatabaseHas($table, ['id' => $record->{$column}]);
+    }
+
+    public function test_contract_with_a_received_payment_cannot_be_deleted(): void
+    {
+        $contract = Contract::factory()->create(['status' => ContractStatus::Paid]);
+
+        $this->assertDatabaseRefuses(fn () => $contract->delete(), QueryException::class);
+
+        $this->assertModelExists($contract);
+        $this->assertSame(1, $contract->payments()->count());
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,15 +46,41 @@ class DeleteContractTest extends TestCase
         $this->assertModelExists($this->contract->package);
     }
 
-    #[TestWith([ContractStatus::Paid, 'O contrato de Ana Paula Martins na viagem ChocoFest está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para "Cancelado".'])]
-    #[TestWith([ContractStatus::Canceled, 'O contrato de Ana Paula Martins na viagem ChocoFest foi cancelado e fica guardado como histórico.'])]
-    public function test_only_a_pending_contract_is_deleted(ContractStatus $status, string $message): void
+    public function test_canceled_contract_stays_as_history(): void
     {
-        $this->contract->update(['status' => $status]);
+        $this->contract->update(['status' => ContractStatus::Canceled]);
 
-        $this->delete("/contracts/{$this->contract->id}?status=paid")->assertRedirect('/contracts?status=paid')->assertSessionHas('error', $message);
+        $this->delete("/contracts/{$this->contract->id}?status=paid")
+            ->assertRedirect('/contracts?status=paid')
+            ->assertSessionHas('error', 'O contrato de Ana Paula Martins na viagem ChocoFest foi cancelado e fica guardado como histórico.');
 
         $this->assertModelExists($this->contract);
+    }
+
+    public function test_contract_with_a_received_payment_is_not_deleted(): void
+    {
+        // Um só já basta, mesmo que ainda falte o resto.
+        $payment = Payment::factory()->received()->for($this->contract)->create();
+
+        $this->delete("/contracts/{$this->contract->id}")
+            ->assertSessionHas('error', 'O contrato de Ana Paula Martins na viagem ChocoFest tem pagamento recebido e não pode ser deletado. Se o cliente desistiu, mude a situação para "Cancelado".');
+
+        $this->assertModelExists($this->contract);
+        $this->assertSame(2, $this->contract->payments()->count());
+
+        // Depois de desfazer um engano, dá para deletar, e o log conta as duas coisas.
+        $this->delete("/payments/{$payment->id}/receipt")->assertSessionHas('success');
+        $this->delete("/contracts/{$this->contract->id}")->assertSessionHas('success', 'Contrato deletado.');
+
+        $this->assertModelMissing($this->contract);
+        $this->assertDatabaseEmpty('payments');
+    }
+
+    public function test_free_contract_can_be_deleted_because_nothing_was_received(): void
+    {
+        $free = Contract::factory()->create(['price' => 0, 'status' => ContractStatus::Paid]);
+
+        $this->delete("/contracts/{$free->id}")->assertSessionHas('success', 'Contrato deletado.');
     }
 
     #[TestWith(['clients', 'client_id', 'O cliente Ana Paula Martins tem contratos e não pode ser deletado.'])]
