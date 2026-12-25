@@ -22,6 +22,8 @@ class TripListTest extends TestCase
     {
         parent::setUp();
 
+        // A ordem da lista depende do dia de hoje.
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -39,8 +41,6 @@ class TripListTest extends TestCase
 
     public function test_next_trips_come_first_and_then_the_most_recent_ones(): void
     {
-        $this->travelTo('2026-12-23 10:00');
-
         $this->tripFrom('2026-01-10 08:00', '2026-01-10 14:00', 'Antiga');
         $this->tripFrom('2027-05-10 08:00', '2027-05-10 14:00', 'Distante');
         $this->tripFrom('2026-12-22 08:00', '2026-12-22 14:00', 'Ontem');
