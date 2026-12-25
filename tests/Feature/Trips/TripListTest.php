@@ -110,12 +110,12 @@ class TripListTest extends TestCase
 
     public function test_list_does_not_run_one_query_per_trip(): void
     {
-        Trip::factory()->count(5)->create();
+        Trip::factory()->count(8)->create();
 
         DB::enableQueryLog();
         $this->get('/trips')->assertOk();
 
-        $this->assertLessThanOrEqual(6, count(DB::getQueryLog()));
+        $this->assertLessThanOrEqual(7, count(DB::getQueryLog()));
     }
 
     public function test_empty_list_shows_a_message(): void

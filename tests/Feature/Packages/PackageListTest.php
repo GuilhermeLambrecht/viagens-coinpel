@@ -19,6 +19,7 @@ class PackageListTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -39,12 +40,14 @@ class PackageListTest extends TestCase
     {
         $january = Trip::factory()->create(['departure_at' => '2027-01-10 08:00', 'arrival_at' => '2027-01-10 14:00']);
         $december = Trip::factory()->create(['departure_at' => '2026-12-28 08:00', 'arrival_at' => '2026-12-28 14:00']);
+        $november = Trip::factory()->create(['departure_at' => '2026-11-10 08:00', 'arrival_at' => '2026-11-10 14:00']);
 
-        Package::factory()->for($december)->create(['name' => 'Dezembro']);
-        Package::factory()->for($january)->create(['name' => 'Janeiro com hotel']);
-        Package::factory()->for($january)->create(['name' => 'Janeiro básico']);
+        Package::factory()->for($november)->create(['name' => 'Aurora']);
+        Package::factory()->for($january)->create(['name' => 'Praia com hotel']);
+        Package::factory()->for($january)->create(['name' => 'Praia básico']);
+        Package::factory()->for($december)->create(['name' => 'Serra']);
 
-        $this->get('/packages')->assertSeeInOrder(['Janeiro básico', 'Janeiro com hotel', 'Dezembro']);
+        $this->get('/packages')->assertSeeInOrder(['Serra', 'Praia básico', 'Praia com hotel', 'Aurora']);
     }
 
     #[TestWith(['praia'])]

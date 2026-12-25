@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Models\Concerns\FormatsPrice;
 use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
+use App\Models\Concerns\OrdersByTrip;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ContractFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Contract extends Model
 {
     /** @use HasFactory<ContractFactory> */
-    use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
+    use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, OrdersByTrip, Searchable;
 
     /**
      * @var list<string>

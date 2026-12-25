@@ -102,7 +102,7 @@ class ContractController extends Controller
     }
 
     /**
-     * Mostra a lista, com os clientes de cada viagem juntos. Quando recebe um contrato, abre por cima a gaveta com os dados dele.
+     * Mostra a lista na ordem das viagens, com os clientes de cada uma juntos. Quando recebe um contrato, abre por cima a gaveta com os dados dele.
      */
     private function list(ListContractsRequest $request, ?Contract $drawerContract = null): View
     {
@@ -111,8 +111,7 @@ class ContractController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
-            ->orderByDesc(Trip::select('departure_at')->whereColumn('trips.id', 'contracts.trip_id'))
-            ->orderByDesc('trip_id')
+            ->nextTripsFirst()
             ->orderAlphabetically('(select clients.name from clients where clients.id = contracts.client_id)')
             ->orderBy('id');
 

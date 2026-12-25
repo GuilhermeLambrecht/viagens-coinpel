@@ -146,6 +146,16 @@ class Trip extends Model
     }
 
     /**
+     * Viagens que já chegaram, mas ninguém concluiu.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeWaitingCompletion(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->where('arrival_at', '<=', now());
+    }
+
+    /**
      * Viagens que ainda precisam do veículo e do motorista: as marcadas e as que estão na estrada.
      *
      * @param  Builder<Trip>  $query
