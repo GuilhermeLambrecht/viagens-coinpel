@@ -7,6 +7,7 @@ import photoPicker from './photo-picker';
 import preventDoubleSubmit from './prevent-double-submit';
 import priceInput from './price-input';
 import tripForm from './trip-form';
+import unsavedChanges from './unsaved-changes';
 import zipCode from './zip-code';
 
 window.Alpine = Alpine;
@@ -18,6 +19,7 @@ Alpine.data('phoneInput', phoneInput);
 Alpine.data('photoPicker', photoPicker);
 Alpine.data('priceInput', priceInput);
 Alpine.data('tripForm', tripForm);
+Alpine.data('unsavedChanges', unsavedChanges);
 Alpine.data('zipCode', zipCode);
 
 Alpine.start();

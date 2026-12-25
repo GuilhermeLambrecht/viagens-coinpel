@@ -117,8 +117,10 @@
 
         <div class="mt-auto flex flex-col gap-[15px] px-4 pt-10 pb-5 sm:flex-row sm:gap-5 lg:px-[30px]">
             <x-button type="submit" class="sm:w-[330px]" data-busy="Salvando…">{{ $trip->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
-            <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]">Cancelar</x-button>
+            <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]" data-discard>Cancelar</x-button>
         </div>
+
+        <x-unsaved-changes />
 
         @error('confirmed')
             @php

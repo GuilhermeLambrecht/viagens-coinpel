@@ -1,9 +1,7 @@
 /**
- * Gaveta: abre no primeiro campo a corrigir e fecha no Esc ou clicando fora. Se algo foi digitado, pergunta antes de descartar.
+ * Gaveta: abre no primeiro campo a corrigir e fecha no Esc, como em um clique fora dela.
  */
-export default (closeUrl, hasChanges) => ({
-    hasChanges,
-
+export default () => ({
     init() {
         // Espera os campos que começam escondidos, como os de um cliente novo na venda.
         this.$nextTick(() => this.$root.querySelector('[aria-invalid=true]')?.focus());
@@ -17,14 +15,6 @@ export default (closeUrl, hasChanges) => ({
 
         // Sem isso, o mesmo Esc fecharia a pergunta que ele acabou de abrir.
         event.preventDefault();
-        this.close();
-    },
-
-    close() {
-        if (this.hasChanges) {
-            this.$refs.discard.showModal();
-        } else {
-            window.location = closeUrl;
-        }
+        this.$refs.outside.click();
     },
 });

@@ -28,6 +28,7 @@ class DrawerFormTest extends TestCase
 
     #[TestWith(['clients'])]
     #[TestWith(['contracts'])]
+    #[TestWith(['drivers'])]
     #[TestWith(['packages'])]
     #[TestWith(['users'])]
     #[TestWith(['vehicles'])]
@@ -41,6 +42,7 @@ class DrawerFormTest extends TestCase
 
     #[TestWith(['clients', Client::class])]
     #[TestWith(['contracts', Contract::class])]
+    #[TestWith(['drivers', Driver::class])]
     #[TestWith(['packages', Package::class])]
     #[TestWith(['users', User::class])]
     #[TestWith(['vehicles', Vehicle::class])]
@@ -51,13 +53,13 @@ class DrawerFormTest extends TestCase
         $this->get("/{$module}/{$record->id}/edit?search=maria&page=1")->assertOk()
             ->assertSee('<form method="POST" action="'.url("/{$module}/{$record->id}").'?search=maria&amp;page=1"', false)
             ->assertSee('name="_method" value="PUT"', false)
-            ->assertSee('<a href="'.url($module).'?search=maria&amp;page=1" aria-label="Fechar">', false)
+            ->assertSee('<a href="'.url($module).'?search=maria&amp;page=1" aria-label="Fechar" data-discard>', false)
             ->assertSee('Salvar alterações');
     }
 
-    public function test_drawer_knows_when_there_is_something_to_discard(): void
+    public function test_form_knows_when_there_is_something_to_discard(): void
     {
-        $opensWithChanges = fn (string $path) => (bool) preg_match('/x-data="drawer\([^"]*, true\)"/', $this->get($path)->assertSee('x-data="drawer(', false)->getContent());
+        $opensWithChanges = fn (string $path) => str_contains($this->get($path)->assertSee('x-data="unsavedChanges(', false)->getContent(), 'x-data="unsavedChanges(true)"');
 
         $this->assertFalse($opensWithChanges('/clients/create'));
 
@@ -65,10 +67,14 @@ class DrawerFormTest extends TestCase
         $this->from('/clients/create')->post('/clients', ['name' => 'Ana Paula']);
         $this->assertTrue($opensWithChanges('/clients/create'));
 
-        // A foto recusada não deixa nada digitado.
-        $page = '/drivers/'.Driver::factory()->create()->id;
+        $this->from('/trips/create')->post('/trips', ['name' => 'ChocoFest']);
+        $this->assertTrue($opensWithChanges('/trips/create'));
+        $this->assertFalse($opensWithChanges('/trips/create'));
+    }
 
-        $this->from($page)->put("{$page}/photo", ['_method' => 'PUT', '_token' => 'x'])->assertSessionHasErrors('photo');
-        $this->assertFalse($opensWithChanges($page));
+    public function test_driver_drawer_sends_the_photo_and_scrolls_with_its_buttons(): void
+    {
+        $this->get('/drivers/create')->assertOk()
+            ->assertSee('<form method="POST" action="'.url('drivers').'" class="min-h-0 flex-1 overflow-y-auto" enctype="multipart/form-data">', false);
     }
 }

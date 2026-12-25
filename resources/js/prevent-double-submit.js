@@ -51,6 +51,9 @@ export default () => {
     // O envio foi interrompido antes da resposta, e a página continua aberta.
     window.navigation?.addEventListener('navigateerror', release);
 
+    // A pessoa escolheu ficar na página quando o navegador perguntou se queria sair. A resposta dela só chega depois deste evento.
+    window.addEventListener('beforeunload', (event) => setTimeout(() => event.defaultPrevented && release()));
+
     // O botão "voltar" do navegador traz a página como estava, e o formulário precisa poder ser enviado de novo.
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
