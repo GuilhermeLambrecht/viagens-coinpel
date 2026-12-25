@@ -5,15 +5,18 @@
 
 <x-layouts.app title="Viagens">
     <x-slot:toolbar>
-        <x-toolbar :action="route('trips.index')" :add-url="route('trips.create', $query)" add-label="Adicionar viagem" search-label="Pesquisar viagem">
+        <x-toolbar :action="route('trips.index')" :$activeFilters :add-url="route('trips.create', $query)" add-label="Adicionar viagem" search-label="Pesquisar viagem">
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Status" :options="App\Enums\TripStatus::options()" />
                 <x-toolbar.filter name="rule" label="Regra" :options="App\Enums\TripRule::options()" placeholder="Todas" />
+                <x-toolbar.period label="Saída de" />
             </x-slot:filters>
         </x-toolbar>
     </x-slot:toolbar>
 
     <h1 class="sr-only">Viagens</h1>
+
+    <x-search-summary :$activeFilters :total="$trips->total()" one="viagem encontrada" many="viagens encontradas" :clear-url="route('trips.index')" />
 
     <x-table>
         <x-slot:head>
@@ -44,12 +47,19 @@
                 <x-table.cell label="Regra">{{ $trip->rule->label() }}</x-table.cell>
                 <x-table.cell label="Motorista"><span title="{{ $trip->driver->name }}">{{ Str::before($trip->driver->name, ' ') }}</span></x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('trips.edit', ['trip' => $trip] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar viagem
+                    <x-row-actions.edit :url="route('trips.edit', ['trip' => $trip] + $query)">Editar viagem</x-row-actions.edit>
+                    @if ($trip->isForSale())
+                        <x-row-actions.sell :url="route('contracts.create-for-trip', $trip)" />
+                    @endif
+                    <x-floating-item :href="route('trips.duplicate', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.duplicate class="size-[26px]" /></x-slot:icon>
+                        Duplicar viagem
                     </x-floating-item>
-
-                    <x-row-actions.delete :url="route('trips.destroy', ['trip' => $trip] + $query)" :name="$trip->name">Deletar viagem</x-row-actions.delete>
+                    <x-floating-item :href="route('trips.return', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.round-trip class="size-[26px]" /></x-slot:icon>
+                        Criar volta
+                    </x-floating-item>
+                    <x-row-actions.delete :url="route('trips.destroy', ['trip' => $trip] + $query)" :name="$trip->description()">Deletar viagem</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
         @endforeach

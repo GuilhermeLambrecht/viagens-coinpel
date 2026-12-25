@@ -7,6 +7,7 @@ use App\Enums\State;
 use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -20,6 +21,8 @@ class DriverFormTest extends TestCase
 
         $this->travelTo('2026-12-22 10:00');
         $this->actingAs(User::factory()->create());
+
+        Http::fake(['viacep.com.br/ws/96015190/json/' => Http::response(['localidade' => 'Pelotas', 'uf' => 'RS'])]);
     }
 
     public function test_drawer_has_the_figma_fields(): void
@@ -60,6 +63,15 @@ class DriverFormTest extends TestCase
         $this->assertSame('2028-02-29', Driver::sole()->license_expires_at->toDateString());
     }
 
+    public function test_license_year_can_have_four_digits(): void
+    {
+        $this->post('/drivers', $this->validData(['license_expiry' => '08/2029']))->assertSessionHasNoErrors();
+
+        $this->assertSame('2029-08-31', Driver::sole()->license_expires_at->toDateString());
+
+        $this->post('/drivers', $this->validData(['license_expiry' => '08/1929']))->assertSessionHasErrors('license_expiry');
+    }
+
     public function test_all_fields_are_required(): void
     {
         $this->post('/drivers', ['has_license' => '1'])->assertSessionHasErrors([
@@ -73,6 +85,7 @@ class DriverFormTest extends TestCase
     #[TestWith(['zip_code', '9601519', 'Informe um CEP com 8 números.'])]
     #[TestWith(['zip_code', '96015-19a', 'Informe um CEP com 8 números.'])]
     #[TestWith(['phone', '984492078', 'Informe um telefone com DDD, como (53) 984492078.'])]
+    #[TestWith(['phone', '(53) 62251234', 'Informe um telefone com DDD, como (53) 984492078.'], 'nem fixo nem celular')]
     #[TestWith(['birth_date', '2008-12-23', 'O motorista precisa ter pelo menos 18 anos.'])]
     #[TestWith(['birth_date', '2000-02-31', 'Informe uma data de nascimento válida.'])]
     #[TestWith(['state', 'XX', 'Escolha uma opção válida no campo estado.'])]
@@ -89,7 +102,40 @@ class DriverFormTest extends TestCase
 
     public function test_driver_is_accepted_on_the_18th_birthday(): void
     {
-        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22']))->assertSessionHasNoErrors();
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'license_category' => 'B']))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['D'])]
+    #[TestWith(['E'])]
+    #[TestWith(['AD'])]
+    #[TestWith(['AE'])]
+    public function test_bus_license_requires_21_years(string $category): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2005-12-23', 'license_category' => $category]))
+            ->assertSessionHasErrors(['license_category' => 'Para a categoria D ou E, o motorista precisa ter pelo menos 21 anos.']);
+
+        $this->assertDatabaseEmpty('drivers');
+
+        $this->post('/drivers', $this->validData(['birth_date' => '2005-12-22', 'license_category' => $category]))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['A'])]
+    #[TestWith(['B'])]
+    #[TestWith(['C'])]
+    #[TestWith(['AB'])]
+    #[TestWith(['AC'])]
+    public function test_other_licenses_only_require_18_years(string $category): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'license_category' => $category]))->assertSessionHasNoErrors();
+    }
+
+    public function test_age_for_a_bus_is_not_checked_without_a_license_or_a_valid_date(): void
+    {
+        $this->post('/drivers', $this->validData(['birth_date' => '2000-02-31']))
+            ->assertSessionHasErrors('birth_date')
+            ->assertSessionDoesntHaveErrors('license_category');
+
+        $this->post('/drivers', $this->validData(['birth_date' => '2008-12-22', 'has_license' => '0']))->assertSessionHasNoErrors();
     }
 
     public function test_license_expiring_this_month_is_accepted(): void
@@ -100,6 +146,13 @@ class DriverFormTest extends TestCase
     public function test_landline_is_accepted(): void
     {
         $this->post('/drivers', $this->validData(['phone' => '(53) 32251234']))->assertSessionHasNoErrors();
+    }
+
+    public function test_country_code_is_taken_out_of_the_phone(): void
+    {
+        $this->post('/drivers', $this->validData(['phone' => '+55 (53) 98449-2078']))->assertSessionHasNoErrors();
+
+        $this->assertSame('53984492078', Driver::sole()->phone);
     }
 
     public function test_registration_cpf_email_and_license_cannot_be_repeated(): void

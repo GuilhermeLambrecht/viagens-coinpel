@@ -17,6 +17,7 @@ class LoginTest extends TestCase
     #[TestWith(['/drivers'])]
     #[TestWith(['/statistics'])]
     #[TestWith(['/users'])]
+    #[TestWith(['/activities'])]
     #[TestWith(['/first-access'])]
     public function test_visitors_are_sent_to_the_login_page(string $path): void
     {
@@ -35,6 +36,23 @@ class LoginTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/trips');
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_logging_in_starts_a_new_session(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get('/login');
+        $visitorSession = session()->getId();
+        $this->withCookie(config('session.cookie'), $visitorSession);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'errada']);
+        $this->assertSame($visitorSession, session()->getId());
+
+        // Quem conhecia a sessão de antes não pode entrar junto com a pessoa.
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotSame($visitorSession, session()->getId());
     }
 
     public function test_user_returns_to_the_requested_page_after_logging_in(): void
@@ -99,6 +117,79 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_mistakes_from_another_ip_address_do_not_block_the_email(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 5) as $attempt) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.2'])->post('/login', ['email' => $user->email, 'password' => 'errada']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_many_wrong_attempts_block_the_ip_address_even_with_different_emails(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 20) as $attempt) {
+            $this->post('/login', ['email' => "pessoa{$attempt}@example.com", 'password' => 'errada'])
+                ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+        }
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Muitas tentativas de acesso.', session('errors')->first('email'));
+        $this->assertGuest();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.2'])->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout');
+
+        $this->travel(61)->seconds();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_logging_in_forgets_the_mistakes_of_the_email_but_not_of_the_ip_address(): void
+    {
+        $user = User::factory()->create();
+
+        // Quatro erros e um acerto, cinco vezes: o e-mail nunca chega a cinco seguidos, mas o endereço chega a vinte.
+        foreach (range(1, 5) as $round) {
+            foreach (range(1, 4) as $attempt) {
+                $this->post('/login', ['email' => $user->email, 'password' => 'errada'])
+                    ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+            }
+
+            $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+            $this->assertSame($round < 5, auth()->check());
+
+            $this->post('/logout');
+        }
+    }
+
+    public function test_very_long_email_gets_a_normal_message(): void
+    {
+        // Fora dos testes, as tentativas ficam no banco, e a chave precisa caber na coluna.
+        config(['cache.default' => 'database']);
+
+        $this->post('/login', ['email' => $this->emailWithLength(240), 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+
+        $this->post('/login', ['email' => $this->emailWithLength(256), 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'O campo e-mail não deve ser maior que 255 caracteres.']);
+    }
+
+    #[TestWith(['/trips'])]
+    #[TestWith(['/clients'])]
+    #[TestWith(['/users'])]
+    public function test_browser_does_not_keep_the_pages_after_logging_out(string $path): void
+    {
+        $this->actingAs(User::factory()->create())->get($path)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    }
+
     public function test_logged_in_user_does_not_see_the_login_page(): void
     {
         $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/');
@@ -113,9 +204,20 @@ class LoginTest extends TestCase
 
     public function test_user_can_log_out(): void
     {
-        $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/login');
+        $this->actingAs(User::factory()->create())->withSession(['visto' => 'por quem saiu'])->get('/trips');
+        $token = session()->token();
+
+        $this->post('/logout')->assertRedirect('/login')->assertSessionMissing('visto');
 
         $this->assertGuest();
+        $this->assertNotSame($token, session()->token());
         $this->get('/trips')->assertRedirect('/login');
+    }
+
+    private function emailWithLength(int $length): string
+    {
+        $domain = implode('.', [str_repeat('b', 60), str_repeat('c', 60), str_repeat('d', 60), 'com']);
+
+        return str_pad('', $length - strlen("@{$domain}"), 'a')."@{$domain}";
     }
 }

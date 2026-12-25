@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Users;
 
+use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -37,6 +38,19 @@ class BlockUserTest extends TestCase
         $this->get('/users')->assertDontSee('Desbloquear usuário');
     }
 
+    public function test_blocking_again_keeps_the_first_date(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->travelTo('2026-12-20 10:00', fn () => $this->post("/users/{$this->user->id}/block"));
+        $activities = Activity::count();
+
+        $this->travelTo('2026-12-23 10:00', fn () => $this->post("/users/{$this->user->id}/block")->assertSessionHas('success'));
+
+        $this->assertSame('2026-12-20 10:00', $this->user->refresh()->blocked_at->format('Y-m-d H:i'));
+        $this->assertSame($activities, Activity::count());
+    }
+
     public function test_blocked_user_cannot_log_in(): void
     {
         $this->user->block();
@@ -57,12 +71,16 @@ class BlockUserTest extends TestCase
 
     public function test_user_blocked_while_logged_in_leaves_on_the_next_page(): void
     {
-        $this->actingAs($this->user)->get('/trips')->assertOk();
+        $this->actingAs($this->user)->withSession(['visto' => 'antes do bloqueio'])->get('/trips')->assertOk();
+        $token = session()->token();
 
         $this->user->block();
 
-        $this->get('/trips')->assertRedirect('/login')->assertSessionHasErrors(['email' => self::BLOCKED_MESSAGE]);
+        $this->get('/trips')->assertRedirect('/login')
+            ->assertSessionHasErrors(['email' => self::BLOCKED_MESSAGE])
+            ->assertSessionMissing('visto');
         $this->assertGuest();
+        $this->assertNotSame($token, session()->token());
     }
 
     public function test_unblocked_user_can_log_in_again(): void

@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -21,6 +22,7 @@ class ContractListTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -39,30 +41,53 @@ class ContractListTest extends TestCase
 
     public function test_contracts_follow_the_order_of_the_trips_and_then_of_the_clients(): void
     {
-        $december = $this->trip('ChocoFest', '2026-12-28 08:00');
-        $january = $this->trip('Beto Carrero', '2027-01-10 08:00');
-        $sameTime = $this->trip('Serra Gaúcha', '2027-01-10 08:00');
+        $old = $this->trip('Prova FURG', '2026-12-10 08:00');
+        $onTheRoad = $this->trip('Natal Luz', '2026-12-23 08:00');
+        $next = $this->trip('ChocoFest', '2026-12-28 08:00');
+        $sameTime = $this->trip('Serra Gaúcha', '2026-12-28 08:00');
+        $canceled = $this->trip('Fenadoce', '2026-12-24 08:00');
+        $canceled->update(['status' => TripStatus::Canceled]);
 
-        $this->contract('Zilda Reis', $december);
-        $this->contract('Bruno Silveira', $january);
+        $this->contract('Antiga', $old);
+        $this->contract('Bruno Silveira', $next);
         $this->contract('Carla Nunes', $sameTime);
-        $this->contract('Ágata Souza', $january);
+        $this->contract('Ágata Souza', $next);
+        $this->contract('Desmarcada', $canceled);
+        $this->contract('Na estrada', $onTheRoad);
 
-        $this->get('/contracts')->assertSeeInOrder(['Carla Nunes', 'Ágata Souza', 'Bruno Silveira', 'Zilda Reis']);
+        $this->get('/contracts')->assertSeeInOrder(['Na estrada', 'Carla Nunes', 'Ágata Souza', 'Bruno Silveira', 'Desmarcada', 'Antiga']);
     }
 
     #[TestWith(['agata'])]
     #[TestWith(['missoes'])]
     #[TestWith(['com guia'])]
-    public function test_search_finds_by_client_trip_or_package(string $search): void
+    #[TestWith(['agata missoes'])]
+    #[TestWith(['04824710006'])]
+    #[TestWith(['048.247.100-06'])]
+    public function test_search_finds_by_client_cpf_trip_or_package(string $search): void
     {
         $package = Package::factory()->for($this->trip('Missões'))->create(['name' => 'Ruínas com guia']);
 
         $this->contract('Ágata Souza', $package->trip, ['package_id' => $package->id]);
         $this->contract('Bruno Silveira', $this->trip('ChocoFest'));
+        Client::where('name', 'Ágata Souza')->update(['cpf' => '04824710006']);
 
         $this->get("/contracts?search={$search}")->assertSee('Ágata Souza')->assertDontSee('Bruno Silveira');
         $this->get('/contracts?search=avulsa')->assertSee('Bruno Silveira')->assertDontSee('Ágata Souza');
+    }
+
+    public function test_only_a_search_with_numbers_looks_in_the_cpf(): void
+    {
+        $looksInTheCpf = function (string $search) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get("/contracts?search={$search}")->assertOk();
+
+            return collect(DB::getQueryLog())->contains(fn (array $query) => str_contains($query['query'], 'cpf'));
+        };
+
+        $this->assertFalse($looksInTheCpf('ana martins'));
+        $this->assertTrue($looksInTheCpf('048'));
     }
 
     public function test_list_is_filtered_by_status_and_trip_status(): void

@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Motoristas">
     <x-slot:toolbar>
-        <x-toolbar :action="route('drivers.index')" :add-url="route('drivers.create', $query)" add-label="Adicionar motorista" search-label="Pesquisar motorista">
+        <x-toolbar :action="route('drivers.index')" :$activeFilters :add-url="route('drivers.create', $query)" add-label="Adicionar motorista" search-label="Pesquisar motorista">
             <x-slot:filters>
                 <x-toolbar.filter name="city" label="Cidade" :options="$cities" placeholder="Todas" />
                 <x-toolbar.filter name="state" label="Estado" :options="App\Enums\State::options()" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Motoristas</h1>
+
+    <x-search-summary :$activeFilters :total="$drivers->total()" one="motorista encontrado" many="motoristas encontrados" :clear-url="route('drivers.index')" />
 
     <ul class="grid grid-cols-1 gap-5 p-4 lg:grid-cols-2 lg:pt-[19px] lg:pr-8 lg:pl-[22px]">
         @foreach ($drivers as $driver)
@@ -28,11 +30,7 @@
 
                 <div class="absolute top-[19px] right-[21px]">
                     <x-row-actions>
-                        <x-floating-item :href="route('drivers.edit', ['driver' => $driver] + $query)">
-                            <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                            Editar motorista
-                        </x-floating-item>
-
+                        <x-row-actions.edit :url="route('drivers.edit', ['driver' => $driver] + $query)">Editar motorista</x-row-actions.edit>
                         <x-row-actions.delete :url="route('drivers.destroy', ['driver' => $driver] + $query)" :name="$driver->name">Deletar motorista</x-row-actions.delete>
                     </x-row-actions>
                 </div>

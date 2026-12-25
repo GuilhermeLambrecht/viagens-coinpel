@@ -1,41 +1,64 @@
 {{--
     O que o cliente vai comprar. Cada viagem é um grupo, com a passagem avulsa e os pacotes dela. A lotada aparece, mas não dá para escolher.
-    O valor de cada opção é lido no ContractRequest: "5" é a passagem avulsa da viagem 5, e "5-3" é o pacote 3 dela.
 --}}
 @php
-    // Exemplo: "ChocoFest - 28/12/2026 (43 lugares livres)".
-    $names = $trips->mapWithKeys(function ($trip) {
-        $seats = match ($trip->seatsLeft()) {
-            0 => 'lotada',
-            1 => '1 lugar livre',
-            default => "{$trip->seatsLeft()} lugares livres",
-        };
+    $seats = fn ($trip) => match ($trip->seatsLeft()) {
+        0 => 'lotada',
+        1 => '1 lugar livre',
+        default => "{$trip->seatsLeft()} lugares livres",
+    };
 
-        return [$trip->id => "{$trip->nameWithDate()} ({$seats})"];
-    });
-
+    // Exemplo: "ChocoFest - 28/12/2026 08:00, veículo 202 (43 lugares livres)".
     $options = $trips->map(fn ($trip) => [
-        'label' => $names[$trip->id],
+        'label' => "{$trip->fullName()} ({$seats($trip)})",
         'disabled' => $trip->seatsLeft() === 0,
-        'options' => $trip->packages
-            ->mapWithKeys(fn ($package) => ["{$trip->id}-{$package->id}" => "{$package->name} - {$package->formattedPrice()}"])
-            ->prepend("Passagem avulsa - {$trip->formattedTicketPrice()}", $trip->id),
+        'options' => App\Services\SeatSale::allOf($trip)->map(fn ($sale) => "{$sale->name()} - {$sale->price()}"),
     ]);
+
+    $summaries = $trips->mapWithKeys(fn ($trip) => App\Services\SeatSale::allOf($trip)->map(fn ($sale) => [
+        'trip' => "{$trip->name}, veículo {$trip->vehicle->prefix} ({$seats($trip)})",
+        'offer' => $sale->offer(),
+    ]));
+
+    // Depois de a página vencer, a venda volta sem ter sido conferida. Vai o que ela mostrava antes, para o que mudou ser avisado ao salvar.
+    $unchecked = $errors->isEmpty() ? ['purchase' => old('purchase'), 'seen' => old('seen')] : null;
 @endphp
 
-{{-- Fechado, o campo não mostra o nome do grupo. Por isso a viagem escolhida aparece embaixo. --}}
-<div x-data="{
-    purchase: {{ Js::from((string) old('purchase')) }},
-    trips: {{ Js::from($names) }},
-    get trip() { return this.trips[this.purchase.split('-')[0]] },
-}">
+{{-- O navegador pode trazer a opção de volta sozinho, ao voltar para a página. Por isso ela é lida do próprio campo. --}}
+<div
+    x-data="{
+        purchase: '',
+        summaries: {{ Js::from($summaries) }},
+        unchecked: {{ Js::from($unchecked) }},
+        get summary() { return this.summaries[this.purchase] },
+        get seen() { return this.purchase === this.unchecked?.purchase ? this.unchecked.seen : null },
+    }"
+    x-init="purchase = $refs.purchase.value"
+    @pageshow.window="purchase = $refs.purchase.value"
+>
     <x-select
         name="purchase"
         label="Passagem ou pacote"
         :options="$options"
+        :value="$purchase"
         :placeholder="$trips->isEmpty() ? 'Nenhuma viagem disponível' : 'Selecione'"
         required
+        :autofocus="$client !== null"
+        x-ref="purchase"
         @change="purchase = $el.value"
     />
-    <p x-show="trip" x-cloak x-text="`Viagem: ${trip}`" aria-live="polite" class="mt-[13px] text-sm leading-4 text-muted"></p>
+
+    {{-- O que está na tela vai junto. Se algo mudar no meio da venda, ela não é salva sem avisar. --}}
+    <dl x-show="summary" x-cloak aria-live="polite" aria-atomic="true" class="mt-[13px] flex flex-col gap-2 text-sm leading-4 text-muted">
+        <x-details.item label="Viagem"><span x-text="summary?.trip"></span></x-details.item>
+        <template x-for="(value, label) in summary?.offer" :key="label">
+            <div class="break-words">
+                <dt class="inline font-medium" x-text="`${label}:`"></dt>
+                <dd class="inline">
+                    <span x-text="value"></span>
+                    <input type="hidden" :name="`seen[${label}]`" :value="seen?.[label] ?? value">
+                </dd>
+            </div>
+        </template>
+    </dl>
 </div>

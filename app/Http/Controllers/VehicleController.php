@@ -69,6 +69,7 @@ class VehicleController extends Controller
 
         return view('vehicles.index', [
             'vehicles' => $this->paginate($query, 'vehicles.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerVehicle' => $drawerVehicle,
         ]);
     }

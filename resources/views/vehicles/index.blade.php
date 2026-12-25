@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Veículos">
     <x-slot:toolbar>
-        <x-toolbar :action="route('vehicles.index')" :add-url="route('vehicles.create', $query)" add-label="Adicionar veículo" search-label="Pesquisar veículo">
+        <x-toolbar :action="route('vehicles.index')" :$activeFilters :add-url="route('vehicles.create', $query)" add-label="Adicionar veículo" search-label="Pesquisar veículo">
             <x-slot:filters>
                 <x-toolbar.filter name="type" label="Tipo de veículo" :options="App\Enums\VehicleType::options()" />
                 <x-toolbar.filter name="seat_type" label="Bancada" :options="App\Enums\SeatType::options()" placeholder="Todas" />
@@ -14,6 +14,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Veículos</h1>
+
+    <x-search-summary :$activeFilters :total="$vehicles->total()" one="veículo encontrado" many="veículos encontrados" :clear-url="route('vehicles.index')" />
 
     <x-table>
         <x-slot:head>
@@ -36,12 +38,8 @@
                 <x-table.cell label="Capacidade">{{ $vehicle->capacity }}</x-table.cell>
                 <x-table.cell label="Ano">{{ $vehicle->year }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('vehicles.edit', ['vehicle' => $vehicle] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar veículo
-                    </x-floating-item>
-
-                    <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->name">Deletar veículo</x-row-actions.delete>
+                    <x-row-actions.edit :url="route('vehicles.edit', ['vehicle' => $vehicle] + $query)">Editar veículo</x-row-actions.edit>
+                    <x-row-actions.delete :url="route('vehicles.destroy', ['vehicle' => $vehicle] + $query)" :name="$vehicle->description()">Deletar veículo</x-row-actions.delete>
                 </x-table.actions>
             </x-table.row>
         @endforeach

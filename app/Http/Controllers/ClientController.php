@@ -70,6 +70,7 @@ class ClientController extends Controller
 
         return view('clients.index', [
             'clients' => $this->paginate($query, 'clients.index'),
+            'activeFilters' => $request->activeFilters(),
             'cities' => Client::query()->groupBy('city')->orderAlphabetically('city')->pluck('city', 'city')->all(),
             'drawerClient' => $drawerClient,
         ]);

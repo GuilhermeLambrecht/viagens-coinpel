@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Enums\ContractStatus;
 use App\Enums\TripRule;
 use App\Enums\TripStatus;
+use App\Models\Concerns\FiltersByPeriod;
 use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use FormatsPrice, HasFactory, Searchable;
+    use FiltersByPeriod, FormatsPrice, HasFactory, LogsActivity, Searchable;
 
     /**
      * @var list<string>
@@ -108,6 +110,22 @@ class Trip extends Model
     }
 
     /**
+     * Em uma lista de viagens, vale o mesmo cuidado do seatsLeft().
+     */
+    public function isForSale(): bool
+    {
+        return $this->status === TripStatus::InProgress && $this->departure_at->gte(now()) && $this->seatsLeft() > 0;
+    }
+
+    /**
+     * Uma viagem nova com os mesmos dados, ainda não salva. A data fica para quem está cadastrando escolher.
+     */
+    public function copy(): self
+    {
+        return new self($this->only(['name', 'rule', 'origin', 'destination', 'ticket_price', 'vehicle_id', 'driver_id']));
+    }
+
+    /**
      * Viagens que ainda vão acontecer.
      *
      * @param  Builder<Trip>  $query
@@ -125,6 +143,26 @@ class Trip extends Model
     public function scopeLeavingSoon(Builder $query): void
     {
         $query->upcoming()->where('departure_at', '<=', now()->addDay());
+    }
+
+    /**
+     * Viagens que já chegaram, mas ninguém concluiu.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeWaitingCompletion(Builder $query): void
+    {
+        $query->where('status', TripStatus::InProgress)->where('arrival_at', '<=', now());
+    }
+
+    /**
+     * Viagens que ainda precisam do veículo e do motorista: as marcadas e as que estão na estrada.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNotArrived(Builder $query): void
+    {
+        $query->notCanceled()->where('arrival_at', '>', now());
     }
 
     /**
@@ -158,6 +196,17 @@ class Trip extends Model
     }
 
     /**
+     * As que ainda não chegaram, da mais próxima para a mais distante. Depois as outras, da mais nova para a mais antiga.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeNextFirst(Builder $query): void
+    {
+        // Nas outras o resultado é nulo, e o Postgres deixa os nulos no fim.
+        $query->orderByRaw('case when status <> ? and arrival_at > ? then departure_at end', [TripStatus::Canceled->value, now()])->latestFirst();
+    }
+
+    /**
      * Da saída mais nova para a mais antiga.
      *
      * @param  Builder<Trip>  $query
@@ -168,16 +217,53 @@ class Trip extends Model
     }
 
     /**
-     * Para escolher uma viagem em uma lista, já que o nome pode se repetir.
+     * Para não confundir duas viagens de mesmo nome no mesmo dia, uma com outro horário ou outro veículo.
+     */
+    public function fullName(): string
+    {
+        return "{$this->name} - {$this->departure_at->format('d/m/Y H:i')}, veículo {$this->vehicle->prefix}";
+    }
+
+    /**
+     * Para citar uma viagem em uma mensagem ou no log, já que o nome pode se repetir.
      */
     public function nameWithDate(): string
     {
         return "{$this->name} - {$this->departure_at->format('d/m/Y')}";
     }
 
+    /**
+     * Para a janela de exclusão, com o que diferencia uma viagem de outra de mesmo nome.
+     */
+    public function description(): string
+    {
+        return "{$this->name} (para {$this->destination}, em {$this->departure_at->format('d/m/Y')})";
+    }
+
     public function formattedTicketPrice(): ?string
     {
         return $this->formatPrice($this->ticket_price);
+    }
+
+    public function activityName(): string
+    {
+        return "a viagem {$this->nameWithDate()}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => $this->loggedField('Nome', $this->name),
+            'status' => $this->loggedField('Status', $this->status->label()),
+            'rule' => $this->loggedField('Regra', $this->rule->label()),
+            'origin' => $this->loggedField('Origem', $this->origin),
+            'destination' => $this->loggedField('Destino', $this->destination),
+            'departure_at' => $this->loggedField('Saída', $this->departure_at->format('d/m/Y H:i')),
+            'arrival_at' => $this->loggedField('Chegada', $this->arrival_at->format('d/m/Y H:i')),
+            'ticket_price' => $this->loggedField('Passagem avulsa', $this->formattedTicketPrice()),
+            'vehicle_id' => $this->loggedField('Veículo', $this->vehicle->prefix),
+            'driver_id' => $this->loggedField('Motorista', $this->driver->name),
+        ];
     }
 
     /**

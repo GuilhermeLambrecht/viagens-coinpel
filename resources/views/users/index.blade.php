@@ -5,7 +5,7 @@
 
 <x-layouts.app title="Usuários">
     <x-slot:toolbar>
-        <x-toolbar :action="route('users.index')" :add-url="route('users.create', $query)" add-label="Adicionar usuário" search-label="Pesquisar usuário">
+        <x-toolbar :action="route('users.index')" :$activeFilters :add-url="route('users.create', $query)" add-label="Adicionar usuário" search-label="Pesquisar usuário">
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Situação" :options="App\Enums\UserStatus::options()" placeholder="Todas" />
             </x-slot:filters>
@@ -13,6 +13,8 @@
     </x-slot:toolbar>
 
     <h1 class="sr-only">Usuários</h1>
+
+    <x-search-summary :$activeFilters :total="$users->total()" one="usuário encontrado" many="usuários encontrados" :clear-url="route('users.index')" />
 
     <x-table>
         <x-slot:head>
@@ -30,10 +32,7 @@
                 </x-table.cell>
                 <x-table.cell label="E-mail">{{ $user->email }}</x-table.cell>
                 <x-table.actions>
-                    <x-floating-item :href="route('users.edit', ['user' => $user] + $query)">
-                        <x-slot:icon><x-icon.edit class="size-[26px]" /></x-slot:icon>
-                        Editar usuário
-                    </x-floating-item>
+                    <x-row-actions.edit :url="route('users.edit', ['user' => $user] + $query)">Editar usuário</x-row-actions.edit>
 
                     @can('block', $user)
                         <form method="POST" action="{{ route($user->isBlocked() ? 'users.unblock' : 'users.block', ['user' => $user] + $query) }}">

@@ -2,8 +2,6 @@
 @import '@fontsource-variable/roboto';
 @import '@fontsource/ubuntu/latin-400.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
@@ -28,6 +26,7 @@
     --color-success: #6fcf97; /* viagem concluída */
     --color-warning: #f2c94c; /* Yellow: viagem em andamento */
     --color-danger: #eb5757; /* viagem cancelada */
+    --color-error: #c62828; /* mensagens de erro: o vermelho do Figma, mais escuro para dar leitura */
 
     --radius-field: 5px; /* campos e botões */
 
@@ -36,6 +35,21 @@
     --shadow-panel: 0 0 13px rgb(0 0 0 / 10%); /* cartões dos motoristas */
     --shadow-modal: 0 0 23px rgb(0 0 0 / 15%); /* janela da nova senha */
     --shadow-drawer: -6px 0 23px rgb(0 0 0 / 15%);
+}
+
+/* Caixa de texto ou de seleção. A altura e o espaço de dentro mudam com o tamanho do campo. */
+@utility field {
+    @apply w-full rounded-field border border-line bg-white outline-primary aria-invalid:border-danger;
+}
+
+/* O iPhone aproxima a tela ao tocar em um campo com letra menor do que esta. */
+@layer base {
+    @media (pointer: coarse) {
+        input,
+        select {
+            font-size: 16px;
+        }
+    }
 }
 
 /* Esconde o que o Alpine controla até ele carregar. */

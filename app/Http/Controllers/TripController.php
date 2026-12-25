@@ -20,17 +20,38 @@ class TripController extends Controller
     {
         $query = Trip::query()
             ->with(['vehicle', 'driver'])
+            ->withCount('soldSeats')
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('rule'), fn ($query, $rule) => $query->where('rule', $rule))
-            ->latestFirst();
+            ->betweenDays('departure_at', $request->validated('from'), $request->validated('until'))
+            ->nextFirst();
 
-        return view('trips.index', ['trips' => $this->paginate($query, 'trips.index')]);
+        return view('trips.index', [
+            'trips' => $this->paginate($query, 'trips.index'),
+            'activeFilters' => $request->activeFilters(),
+        ]);
     }
 
     public function create(): View
     {
         return $this->form(new Trip);
+    }
+
+    /**
+     * Abre o cadastro com os dados de outra viagem, inclusive os horários. Nada é salvo até enviar o formulário.
+     */
+    public function duplicate(Trip $trip): View
+    {
+        return $this->form($trip->copy(), $trip);
+    }
+
+    /**
+     * Como o duplicate(), com a rota ao contrário. O horário da ida não serve para a volta, então fica em branco.
+     */
+    public function createReturn(Trip $trip): View
+    {
+        return $this->form($trip->copy()->fill(['origin' => $trip->destination, 'destination' => $trip->origin]));
     }
 
     public function store(TripRequest $request): RedirectResponse
@@ -69,10 +90,14 @@ class TripController extends Controller
         return $list->with('success', 'Viagem deletada.');
     }
 
-    private function form(Trip $trip): View
+    /**
+     * @param  Trip|null  $original  De onde vêm os horários e a duração, quando a viagem é uma cópia.
+     */
+    private function form(Trip $trip, ?Trip $original = null): View
     {
         return view('trips.form', [
             'trip' => $trip,
+            'schedule' => $original ?? $trip,
             'vehicles' => Vehicle::query()->orderBy('prefix')->get(),
             'drivers' => Driver::query()->orderAlphabetically()->orderBy('id')->get(),
         ]);

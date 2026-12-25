@@ -3,9 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Enums\ContractStatus;
+use App\Http\Requests\Concerns\ValidatesClient;
 use App\Models\Client;
-use App\Models\Package;
-use App\Models\Trip;
+use App\Services\SeatSale;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,41 +13,51 @@ use Illuminate\Validation\Validator;
 
 class ContractRequest extends FormRequest
 {
-    private ?Trip $trip = null;
+    use ValidatesClient;
 
-    private ?Package $package = null;
+    private ?SeatSale $sale = null;
 
     /**
      * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
-        $status = ['status' => ['required', Rule::enum(ContractStatus::class)]];
-
         // Depois de cadastrado, só a situação do contrato muda.
         if ($this->route('contract')) {
-            return $status;
+            return ['status' => ['required', Rule::enum(ContractStatus::class), $this->staysCanceled(...)]];
         }
 
         return [
-            'client_id' => ['bail', 'required', 'integer', Rule::exists(Client::class, 'id')],
-            'purchase' => ['bail', 'required', 'regex:/^[0-9]{1,18}(-[0-9]{1,18})?$/D', $this->isForSale(...)],
-            ...$status,
+            ...$this->hasNewClient() ? $this->clientRules() : ['client_id' => ['bail', 'required', 'integer', Rule::exists(Client::class, 'id')]],
+            'purchase' => ['bail', 'required', $this->isForSale(...)],
+            'status' => ['required', Rule::enum(ContractStatus::class)->except(ContractStatus::Canceled)],
         ];
     }
 
     /**
-     * O campo traz a viagem e, se não for passagem avulsa, o pacote: "5" ou "5-3".
+     * Quem ainda não tem cadastro pode ser cadastrado junto com a venda.
      */
+    public function hasNewClient(): bool
+    {
+        return $this->boolean('new_client');
+    }
+
+    /**
+     * O lugar de um contrato cancelado já pode ter sido vendido para outra pessoa.
+     */
+    private function staysCanceled(string $attribute, mixed $value, Closure $fail): void
+    {
+        if ($this->route('contract')->status === ContractStatus::Canceled && $value !== ContractStatus::Canceled->value) {
+            $fail('Um contrato cancelado não pode ser reaberto. Faça uma nova venda.');
+        }
+    }
+
     private function isForSale(string $attribute, mixed $value, Closure $fail): void
     {
-        [$tripId, $packageId] = explode('-', $value) + [1 => null];
+        $this->sale = is_scalar($value) ? SeatSale::find($value) : null;
 
-        $this->trip = Trip::upcoming()->find($tripId);
-        $this->package = $this->trip?->packages()->find($packageId);
-
-        if (! $this->trip || ($packageId && ! $this->package)) {
-            $fail('Escolha uma opção de uma viagem em andamento que ainda não saiu.');
+        if (! $this->sale) {
+            $fail('Esta opção não está mais à venda. Escolha outra.');
         }
     }
 
@@ -56,45 +66,53 @@ class ContractRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->checkSeat(...)];
+        return [$this->checkSale(...)];
     }
 
-    /**
-     * Cada contrato vale por uma pessoa: o cliente não compra a mesma viagem duas vezes, e não se vende mais do que os lugares do veículo.
-     */
-    private function checkSeat(Validator $validator): void
+    private function checkSale(Validator $validator): void
     {
-        $contract = $this->route('contract');
-        $alreadyHasSeat = $contract && $contract->status !== ContractStatus::Canceled;
-        $willBeCanceled = $this->input('status') === ContractStatus::Canceled->value;
-
-        if ($validator->errors()->isNotEmpty() || $alreadyHasSeat || $willBeCanceled) {
+        if (! $this->sale) {
             return;
         }
 
-        $trip = $contract->trip ?? $this->trip;
-        $clientId = $contract->client_id ?? $this->integer('client_id');
+        $errors = $validator->errors();
 
-        if ($trip->soldSeats()->where('client_id', $clientId)->exists()) {
-            $validator->errors()->add($contract ? 'status' : 'client_id', 'Este cliente já tem outro contrato nesta viagem.');
-        } elseif ($trip->seatsLeft() === 0) {
-            $validator->errors()->add($contract ? 'status' : 'purchase', "A viagem {$trip->name} não tem mais lugares.");
+        if (! $this->hasNewClient() && ! $errors->has('client_id') && $problem = $this->sale->clientProblem($this->integer('client_id'))) {
+            $errors->add('client_id', $problem);
+        }
+
+        // Vale mesmo com outros erros: a página volta com os dados novos, e a mudança passaria sem ninguém ver.
+        if ($problem = $this->sale->seatsProblem() ?? $this->changeProblem()) {
+            $errors->add('purchase', $problem);
         }
     }
 
     /**
-     * Dados de um contrato novo. O valor é copiado, então não muda se o pacote ou a passagem mudar de preço depois.
+     * O que a tela mostrava vem em "seen". Sem ele, não há com o que comparar.
+     */
+    private function changeProblem(): ?string
+    {
+        return $this->has('seen') ? $this->sale->changeProblem((array) $this->input('seen')) : null;
+    }
+
+    /**
+     * Quem vai viajar, cadastrado agora se for um cliente novo. Se a venda não for salva, ele também não é.
+     */
+    public function saveClient(): Client
+    {
+        return $this->hasNewClient()
+            ? Client::create($this->safe()->only(array_keys($this->clientRules())))
+            : Client::findOrFail($this->validated('client_id'));
+    }
+
+    /**
+     * Dados de um contrato novo.
      *
      * @return array<string, mixed>
      */
     public function contractData(): array
     {
-        return [
-            ...$this->safe()->only(['client_id', 'status']),
-            'trip_id' => $this->trip->id,
-            'package_id' => $this->package?->id,
-            'price' => $this->package->price ?? $this->trip->ticket_price,
-        ];
+        return [...$this->safe()->only('status'), ...$this->sale->contractData()];
     }
 
     /**
@@ -102,7 +120,9 @@ class ContractRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['purchase.regex' => 'Escolha uma opção válida no campo :attribute.'];
+        return [
+            'client_id.required' => 'Escolha um cliente da lista.',
+        ];
     }
 
     /**
@@ -111,6 +131,7 @@ class ContractRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            ...$this->clientAttributes(),
             'client_id' => 'cliente',
             'purchase' => 'passagem ou pacote',
             'status' => 'situação',

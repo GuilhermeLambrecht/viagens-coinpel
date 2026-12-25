@@ -45,6 +45,7 @@ class ClientFormTest extends TestCase
 
     #[TestWith(['cpf', '048.247.100-07', 'Informe um CPF válido.'])]
     #[TestWith(['phone', '984492078', 'Informe um telefone com DDD, como (53) 984492078.'])]
+    #[TestWith(['phone', '(53) 62251234', 'Informe um telefone com DDD, como (53) 984492078.'], 'nem fixo nem celular')]
     #[TestWith(['email', 'ana.martins', 'O campo e-mail deve ser um endereço de e-mail válido.'])]
     #[TestWith(['state', 'XX', 'Escolha uma opção válida no campo estado.'])]
     public function test_invalid_values_are_rejected(string $field, string $value, string $message): void
@@ -52,6 +53,30 @@ class ClientFormTest extends TestCase
         $this->post('/clients', $this->validData([$field => $value]))->assertSessionHasErrors([$field => $message]);
 
         $this->assertDatabaseEmpty('clients');
+    }
+
+    #[TestWith(['+55 53 98449-2078', '53984492078'])]
+    #[TestWith(['55 (53) 98449-2078', '53984492078'])]
+    #[TestWith(['+55 53 3225-1234', '5332251234'])]
+    #[TestWith(['55 53 3225-1234', '5332251234'])]
+    #[TestWith(['+55 98 3225-1234', '9832251234'])]
+    #[TestWith(['+55 55 98449-2078', '55984492078'])]
+    #[TestWith(['(55) 98449-2078', '55984492078'], 'DDD 55, de Santa Maria')]
+    #[TestWith(['(55) 3225-1234', '5532251234'], 'telefone fixo com o DDD 55')]
+    public function test_country_code_is_taken_out_of_the_phone(string $typed, string $saved): void
+    {
+        $this->post('/clients', $this->validData(['phone' => $typed]))->assertSessionHasNoErrors();
+
+        $this->assertSame($saved, Client::sole()->phone);
+    }
+
+    #[TestWith(['(05) 398449207'])]
+    #[TestWith(['(50) 98449-2078'])]
+    #[TestWith(['+1 53 98449-2078'])]
+    #[TestWith(['55 98449 20789'], 'DDD 55 com um número a mais, e não o DDD 98')]
+    public function test_phone_without_a_real_area_code_is_rejected(string $phone): void
+    {
+        $this->post('/clients', $this->validData(['phone' => $phone]))->assertSessionHasErrors('phone');
     }
 
     public function test_cpf_cannot_be_repeated_but_a_family_can_share_the_email(): void

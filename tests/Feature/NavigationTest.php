@@ -60,6 +60,25 @@ class NavigationTest extends TestCase
         ];
     }
 
+    #[TestWith(['clients', 'state=RS', '0 clientes encontrados.'])]
+    #[TestWith(['drivers', 'state=RS', '0 motoristas encontrados.'])]
+    #[TestWith(['vehicles', 'type=van', '0 veículos encontrados.'])]
+    #[TestWith(['trips', 'status=canceled', '0 viagens encontradas.'])]
+    #[TestWith(['contracts', 'status=paid', '0 contratos encontrados.'])]
+    #[TestWith(['packages', 'status=canceled', '0 pacotes encontrados.'])]
+    #[TestWith(['users', 'status=blocked', '0 usuários encontrados.'])]
+    #[TestWith(['activities', 'module=trips', '0 atividades encontradas.'])]
+    public function test_every_list_shows_that_a_filter_is_on(string $module, string $filter, string $total): void
+    {
+        // Aplicar o filtro com tudo em "Todos" manda os campos vazios.
+        foreach (["/{$module}", "/{$module}?search=&".strtok($filter, '=').'='] as $page) {
+            $this->get($page)->assertDontSee('(filtro ligado)')->assertDontSee('Limpar busca e filtros');
+        }
+
+        $this->get("/{$module}?{$filter}")
+            ->assertSeeInOrder(['(filtro ligado)', $total, 'href="'.url($module).'"', 'Limpar busca e filtros'], false);
+    }
+
     public function test_users_page_is_reached_from_the_avatar_menu_and_not_the_sidebar(): void
     {
         $this->get('/users')

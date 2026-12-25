@@ -38,6 +38,21 @@ class LoginTest extends TestCase
         $this->withToken($token)->get('/api/trips')->assertUnauthorized();
     }
 
+    public function test_login_deletes_only_the_expired_tokens_of_the_same_user(): void
+    {
+        [$user, $other] = User::factory()->count(2)->create();
+
+        foreach ([[$user, now()->subMinute()], [$user, now()->addHour()], [$other, now()->subMinute()]] as [$owner, $expiresAt]) {
+            $owner->createToken('api', expiresAt: $expiresAt);
+        }
+
+        $this->post('/api/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+
+        $this->assertSame(2, $user->tokens()->count());
+        $this->assertSame(0, $user->tokens()->where('expires_at', '<=', now())->count());
+        $this->assertSame(1, $other->tokens()->count());
+    }
+
     public function test_login_does_not_open_a_session_on_the_site(): void
     {
         $user = User::factory()->create();
@@ -94,6 +109,17 @@ class LoginTest extends TestCase
         $response = $this->post('/api/login', ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
 
         $this->assertStringContainsString('Muitas tentativas de acesso.', $response->json('message'));
+    }
+
+    public function test_the_limit_of_the_ip_address_also_applies_to_the_api(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 20) as $attempt) {
+            $this->post($attempt % 2 ? '/login' : '/api/login', ['email' => "pessoa{$attempt}@example.com", 'password' => 'errada']);
+        }
+
+        $this->post('/api/login', ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
     }
 
     public function test_blocked_user_does_not_get_a_token(): void

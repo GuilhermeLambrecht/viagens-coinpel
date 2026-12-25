@@ -10,7 +10,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 | **Página da viagem** | **No celular** |
 | ![Página da viagem](docs/screens/08-trips/form.png) | ![Lista, sino e página da viagem no celular](docs/screens/08-trips/mobile.png) |
 
-**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
+**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Banco de dados](#banco-de-dados) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
 
 ## Tecnologias
 
@@ -22,6 +22,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 | PostgreSQL 17 | Banco de dados, em um container do Docker |
 | Tailwind CSS 4 | Estilo das telas |
 | Alpine.js 3 | Menus, gavetas e máscaras dos campos |
+| [ViaCEP](https://viacep.com.br) | Busca o endereço pelo CEP. É gratuito e não pede cadastro nem chave |
 | Vite 7 | Build do CSS e do JavaScript |
 | PHPUnit 11 e Laravel Pint | Testes e estilo do código |
 | GitHub Actions | Roda testes, estilo e build em cada pull request |
@@ -30,7 +31,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 
 ### O que precisa estar instalado
 
-- **PHP 8.2 ou mais novo**, com a extensão `pdo_pgsql` ativa
+- **PHP 8.2 ou mais novo**, com as extensões `pdo_pgsql` e `curl` ativas
 - **Composer 2**
 - **Node.js** 20.19 ou mais novo da linha 20, ou 22.12 em diante
 - **Docker**, aberto antes de começar
@@ -57,6 +58,8 @@ O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veí
 php artisan db:seed --class=DemoSeeder
 ```
 
+As datas são calculadas a partir do dia em que ele roda. Em janeiro, boa parte das viagens fica no ano anterior, e para ver essas nas **Estatísticas** é só trocar o ano no filtro.
+
 Ele só funciona enquanto não houver nenhum cliente, veículo, motorista ou viagem.
 
 ### Abrir o sistema
@@ -73,7 +76,7 @@ O sistema abre em http://localhost:8000. Para parar o banco, `docker compose dow
 | ------ | ---------------- |
 | `admin@example.com` | `provisoria123` |
 
-Ao entrar, o sistema pede uma nova senha, e nenhuma outra tela abre antes da troca. Estes dados vêm das linhas `ADMIN_*` do `.env` e podem ser mudados antes do `composer setup`.
+Ao entrar, o sistema pede uma nova senha, com pelo menos 8 caracteres, uma letra e um número. Nenhuma outra tela abre antes da troca. Estes dados vêm das linhas `ADMIN_*` do `.env` e podem ser mudados antes do `composer setup`.
 
 Os outros administradores são cadastrados pelo próprio sistema, clicando no nome no canto superior direito e em **Usuários**.
 
@@ -131,8 +134,9 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | ------ | ------ |
 | 401 | Token ausente, errado ou vencido |
 | 403 | Usuário bloqueado ou com a senha provisória |
+| 404 e 405 | Endereço que não existe, ou que não aceita o método usado |
 | 422 | E-mail ou senha errados, ou campo vazio |
-| 429 | Mais de 5 tentativas erradas em 1 minuto |
+| 429 | Muitas tentativas erradas em 1 minuto no mesmo IP: 5 com o mesmo e-mail ou 20 no total |
 
 ## Requisitos do teste
 
@@ -163,13 +167,13 @@ app/
 ├── Enums/              Status, regra, tipo de veículo e outras listas fixas
 ├── Http/
 │   ├── Controllers/    Um por módulo. Os da API ficam em Api/
-│   ├── Middleware/     Usuário bloqueado e senha provisória
+│   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez, formulário vencido ou desatualizado e texto inválido
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote e contrato
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Confere se o veículo e o motorista podem fazer a viagem
+└── Services/           Regras da venda e da CNH, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -182,20 +186,162 @@ routes/
 tests/Feature/          Testes por módulo
 ```
 
+## Banco de dados
+
+Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato com um cliente.
+
+```mermaid
+erDiagram
+    vehicles ||--o{ trips : "faz"
+    drivers ||--o{ trips : "dirige"
+    trips ||--o{ packages : "tem"
+    trips ||--o{ contracts : "é vendida em"
+    packages |o--o{ contracts : "é vendido em"
+    clients ||--o{ contracts : "compra"
+    users ||--o{ personal_access_tokens : "usa a API com"
+
+    vehicles {
+        bigint id PK
+        integer prefix UK "prefixo"
+        varchar name "nome de identificação"
+        char plate UK "placa"
+        varchar model "modelo"
+        varchar chassis "chassi"
+        smallint capacity "passageiros"
+        varchar type "tipo de ônibus"
+        varchar seat_type "bancada"
+        smallint year "ano"
+        jsonb amenities "comodidades"
+    }
+
+    drivers {
+        bigint id PK
+        varchar name "nome completo"
+        date birth_date "nascimento"
+        varchar registration_number UK "matrícula"
+        char cpf UK
+        varchar rg
+        char zip_code "CEP"
+        varchar street "logradouro"
+        varchar street_number "número"
+        varchar city "cidade"
+        char state "estado"
+        varchar email UK
+        varchar phone "telefone"
+        char license_number UK "CNH, opcional"
+        varchar license_category "categoria, opcional"
+        date license_expires_at "validade, opcional"
+        varchar photo_path "foto, opcional"
+    }
+
+    trips {
+        bigint id PK
+        varchar name "nome da viagem"
+        varchar status "em andamento, concluída ou cancelada"
+        varchar rule "turismo ou faculdade"
+        varchar origin "origem"
+        varchar destination "destino"
+        timestamp departure_at "saída"
+        timestamp arrival_at "chegada"
+        numeric ticket_price "passagem avulsa"
+        bigint vehicle_id FK
+        bigint driver_id FK
+    }
+
+    packages {
+        bigint id PK
+        varchar name "nome"
+        bigint trip_id FK
+        numeric price "valor"
+        jsonb items "itens inclusos"
+    }
+
+    clients {
+        bigint id PK
+        varchar name "nome"
+        char cpf UK
+        varchar phone "telefone"
+        varchar email "opcional"
+        varchar city "cidade"
+        char state "estado"
+    }
+
+    contracts {
+        bigint id PK
+        bigint client_id FK
+        bigint trip_id FK
+        bigint package_id FK "vazio na passagem avulsa"
+        numeric price "valor no dia da venda"
+        varchar status "pendente, pago ou cancelado"
+    }
+
+    users {
+        bigint id PK
+        varchar name "nome"
+        varchar email UK
+        varchar password "só o hash"
+        boolean must_change_password "senha provisória"
+        timestamp blocked_at "bloqueio, opcional"
+    }
+
+    personal_access_tokens {
+        bigint id PK
+        bigint tokenable_id "usuário"
+        varchar token UK "só o hash"
+        timestamp expires_at "vence em 24 horas"
+    }
+
+    activities {
+        bigint id PK
+        bigint user_id "quem fez, vazio se não identificado"
+        varchar user_name "nome no momento"
+        varchar action "cadastro, edição, entrada e outras"
+        varchar module "parte do sistema"
+        bigint record_id "registro, vazio no acesso"
+        text description "o que fez"
+        text details "o que mudou, opcional"
+        varchar ip_address "IP, opcional"
+        timestamp created_at "quando"
+    }
+```
+
+- **PK** identifica o registro, **FK** aponta para outra tabela, e **UK** não se repete.
+- **O banco também protege os dados:** ele não apaga um registro que outra tabela usa, e um cliente não tem dois contratos ativos na mesma viagem.
+- **O log de atividade (`activities`) não se liga a nenhuma tabela,** para continuar completo mesmo depois que um usuário ou um cadastro é deletado.
+- **Ficaram fora do desenho** as datas de criação e alteração, os campos que só o Laravel usa e as tabelas de apoio dele, como sessões e cache.
+
 ## Decisões
 
 - **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
 - **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem ou pacote com contrato. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
-- **A CNH do motorista precisa valer até o dia da chegada.** Quem não tem CNH não pode ser escolhido para uma viagem.
+- **A CNH do motorista precisa servir para a viagem:** valer até o dia da chegada e ter a categoria do veículo. Com mais de 8 passageiros, o Código de Trânsito exige D ou E ([artigo 143](https://www.ctbdigital.com.br/artigo/art143)), que só podem ser tiradas a partir dos 21 anos ([artigo 145](https://www.ctbdigital.com.br/artigo/art145)). Até 8, só a de moto não serve.
+- **Enquanto a viagem não chega, a CNH que ela exige fica protegida.** O motorista não pode perder, rebaixar nem encurtar essa CNH, e o veículo não passa de 8 lugares se quem vai dirigir não tem D ou E.
+- **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares. O sino mostra as que já chegaram e falta concluir. Depois da chegada, uma viagem concluída ou cancelada não volta para "Em andamento".
+- **Uma viagem dura no máximo 90 dias, e não pode ser marcada em andamento com a chegada no passado.** São limites contra data digitada errada: um ano a mais na chegada deixaria o veículo e o motorista ocupados até lá. A duração aparece embaixo da data de chegada.
+- **Remarcar, cancelar ou reabrir uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram. Tudo isso é permitido, porque imprevistos acontecem, mas alguém precisa avisar os clientes. Mudar a rota pede a mesma confirmação.
+- **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e se abre sozinha no fim, mesmo se der erro. Se o servidor falhar no meio, nada fica salvo pela metade.
+- **Quem salva uma página aberta há tempo não desfaz o que outra pessoa mudou.** Se o cadastro mudou depois que a página abriu, nada é salvo, e ela volta com os dados atuais e um aviso.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
-- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Feita a venda, só muda a situação: pendente, pago ou cancelado. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **Só um contrato pendente pode ser deletado,** porque pode ser um engano. O pago registra um dinheiro que entrou, e o cancelado conta uma venda que foi desfeita.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
+- **A venda começa de onde a pessoa estiver.** O menu "..." de uma viagem ou de um cliente abre a venda com ele já escolhido. O cliente é achado enquanto se digita o nome ou o CPF, e quem não tem cadastro é cadastrado junto com a compra. Se a venda for recusada, o cliente novo também não é salvo.
+- **Duplicar uma viagem ou criar a volta só preenche o cadastro.** Nada é salvo até enviar o formulário, com todas as regras de sempre. As datas ficam em branco, para ninguém salvar a antiga sem querer. Os pacotes não são copiados.
+- **Viagens, pacotes e contratos começam pelas viagens que ainda não chegaram,** da mais próxima para a mais distante. As outras vêm depois, da mais nova para a mais antiga. O design não define uma ordem. A API continua listando da mais nova para a mais antiga.
+- **A busca procura palavra por palavra,** sem diferenciar maiúsculas nem acentos. "ana martins" acha Ana Paula Martins, e "maria chocofest" acha o contrato da Maria nessa viagem. Com um filtro ligado, o botão **Filtrar** mostra uma bolinha, e a lista oferece **Limpar busca e filtros**.
+- **O que foi digitado não se perde sem aviso.** Se algo mudou, o sistema pergunta antes de fechar a gaveta com Esc ou clicando fora, de abrir outro link, de voltar e de recarregar. No iPhone, voltar e recarregar não permitem a pergunta. Só **Cancelar** e o **X** saem direto. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
+- **Senhas erradas têm limite:** por minuto, em um mesmo IP, cinco com o mesmo e-mail e vinte no total, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
+- **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
+- **O navegador não guarda as páginas do sistema.** Depois de sair, o botão "voltar" abre o login, e não a última lista, que pode ter CPFs.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
-- **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
+- **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Do que foi deletado, guarda também o que havia no registro. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
+- **O log só pode ser lido e guarda o mínimo de dados pessoais:** os nomes, para dizer de quem é cada registro, o IP de quem fez e o e-mail digitado em um login recusado. Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
+- **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado, sem esperar de novo ao salvar.
+- **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema, e o navegador guarda uma cópia por até uma hora.
 - **A API exige um token,** porque o resto do sistema é fechado. Do motorista, ela mostra só o nome.
 - **Versão de celular:** o design só tem telas de computador, então a adaptação foi feita a partir dele.
 
@@ -211,13 +357,13 @@ A `main` é a produção e a `homolog` é a homologação. Cada funcionalidade t
 php artisan test
 ```
 
-Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Para conferir o estilo do código, `php vendor/bin/pint --test`.
+Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Os que enviam foto também precisam da extensão `gd`. Para conferir o estilo do código, `php vendor/bin/pint --test`.
 
 ## Problemas comuns
 
 | O que aparece | Como resolver |
 | ------------- | ------------- |
-| `could not find driver` | Ativar a extensão `pdo_pgsql` no `php.ini` |
+| `requires PHP extension` ou `could not find driver` | Ativar no `php.ini` a extensão que falta, `pdo_pgsql` ou `curl` |
 | A porta 5432 já está em uso | Trocar `DB_PORT` no `.env`, por exemplo para `5433`, e rodar `docker compose up -d --wait` de novo |
 | A porta 8000 já está em uso | `php artisan serve --port=8001` |
 | `npm` bloqueado no PowerShell | Usar `npm.cmd` no lugar de `npm` |

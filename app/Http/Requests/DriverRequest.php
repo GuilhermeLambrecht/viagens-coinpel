@@ -10,20 +10,37 @@ use App\Http\Requests\Concerns\ValidatesPhoto;
 use App\Models\Driver;
 use App\Rules\Cpf;
 use App\Rules\Phone;
+use App\Services\LicenseRules;
+use App\Services\ZipCodeLookup;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class DriverRequest extends FormRequest
 {
     use LowercasesEmail, RemovesPunctuation, ValidatesPhoto;
 
+    private const LICENSE = ['has_license', 'license_category', 'license_number', 'license_expiry'];
+
     protected function prepareForValidation(): void
     {
         $this->removePunctuation('cpf', 'zip_code', 'phone');
+        $this->removeCountryCode('phone');
         $this->lowercaseEmail();
+        $this->shortenLicenseYear();
+    }
+
+    /**
+     * A validade "08/2029" é a mesma que "08/29".
+     */
+    private function shortenLicenseYear(): void
+    {
+        if (is_string($expiry = $this->input('license_expiry'))) {
+            $this->merge(['license_expiry' => preg_replace('#^(\d{2})/20(\d{2})$#', '$1/$2', $expiry)]);
+        }
     }
 
     /**
@@ -40,7 +57,7 @@ class DriverRequest extends FormRequest
             'cpf' => ['bail', 'required', new Cpf, $uniqueDriver()],
             'rg' => ['required', 'string', 'max:20'],
 
-            'zip_code' => ['bail', 'required', 'string', 'digits:8'],
+            'zip_code' => ['bail', 'required', 'string', 'digits:8', $this->zipCodeExists(...)],
             'street' => ['required', 'string', 'max:255'],
             'street_number' => ['required', 'string', 'max:10'],
             'city' => ['required', 'string', 'max:255'],
@@ -59,6 +76,54 @@ class DriverRequest extends FormRequest
     }
 
     /**
+     * @return list<callable>
+     */
+    public function after(): array
+    {
+        return [$this->checkAgeForBus(...), $this->checkScheduledTrips(...)];
+    }
+
+    /**
+     * Só confere um CEP novo. Se o ViaCEP estiver fora do ar, vale o endereço digitado.
+     */
+    private function zipCodeExists(string $attribute, string $value, Closure $fail): void
+    {
+        if ($value !== $this->route('driver')?->zip_code && (new ZipCodeLookup)->doesNotExist($value)) {
+            $fail('Este CEP não existe.');
+        }
+    }
+
+    private function checkAgeForBus(Validator $validator): void
+    {
+        $data = $validator->valid();
+
+        if (! isset($data['birth_date'], $data['license_category'])) {
+            return;
+        }
+
+        $problem = (new LicenseRules)->ageProblem(LicenseCategory::from($data['license_category']), Carbon::parse($data['birth_date']));
+
+        if ($problem) {
+            $validator->errors()->add('license_category', $problem);
+        }
+    }
+
+    private function checkScheduledTrips(Validator $validator): void
+    {
+        $driver = $this->route('driver');
+
+        if (! $driver || $validator->errors()->hasAny(self::LICENSE)) {
+            return;
+        }
+
+        $edited = (clone $driver)->fill($this->licenseData($validator->valid()));
+
+        foreach ((new LicenseRules)->editProblems($driver, $edited) as $field => $problem) {
+            $validator->errors()->add($field, $problem);
+        }
+    }
+
+    /**
      * Uma CNH que venceu depois do cadastro não impede de editar os outros dados do motorista.
      */
     private function licenseIsNotExpired(string $attribute, string $value, Closure $fail): void
@@ -71,7 +136,7 @@ class DriverRequest extends FormRequest
     }
 
     /**
-     * Dados no formato da tabela. Sem CNH, os três campos dela ficam vazios.
+     * Dados no formato da tabela.
      *
      * @return array<string, mixed>
      */
@@ -79,11 +144,21 @@ class DriverRequest extends FormRequest
     {
         $data = $this->validated();
 
+        return [...Arr::except($data, [...self::LICENSE, 'photo']), ...$this->licenseData($data)];
+    }
+
+    /**
+     * Sem CNH, os três campos dela ficam vazios.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function licenseData(array $data): array
+    {
         return [
-            ...Arr::except($data, ['has_license', 'license_expiry', 'photo']),
             'license_number' => $data['license_number'] ?? null,
             'license_category' => $data['license_category'] ?? null,
-            'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry']) : null,
+            'license_expires_at' => isset($data['license_expiry']) ? $this->endOfMonth($data['license_expiry'])->startOfDay() : null,
         ];
     }
 

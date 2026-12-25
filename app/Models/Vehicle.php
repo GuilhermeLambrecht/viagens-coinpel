@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Amenity;
 use App\Enums\SeatType;
 use App\Enums\VehicleType;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\Searchable;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
-    use HasFactory, Searchable;
+    use HasFactory, LogsActivity, Searchable;
 
     /**
      * @var list<string>
@@ -66,6 +67,35 @@ class Vehicle extends Model
     public function formattedPlate(): string
     {
         return preg_replace('/^([A-Z]{3})(\d{4})$/', '$1-$2', (string) $this->plate);
+    }
+
+    /**
+     * Para a janela de exclusão, com o prefixo e a placa que aparecem na lista.
+     */
+    public function description(): string
+    {
+        return "{$this->name} (prefixo {$this->prefix}, placa {$this->formattedPlate()})";
+    }
+
+    public function activityName(): string
+    {
+        return "o veículo {$this->prefix}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'prefix' => $this->loggedField('Prefixo', $this->prefix),
+            'name' => $this->loggedField('Nome', $this->name),
+            'plate' => $this->loggedField('Placa', $this->formattedPlate()),
+            'model' => $this->loggedField('Modelo', $this->model),
+            'chassis' => $this->loggedField('Chassi', $this->chassis),
+            'capacity' => $this->loggedField('Capacidade', $this->capacity),
+            'type' => $this->loggedField('Tipo', $this->type->label()),
+            'seat_type' => $this->loggedField('Bancada', $this->seat_type->label()),
+            'year' => $this->loggedField('Ano', $this->year),
+            'amenities' => $this->loggedField('Comodidades', $this->amenities->map->label()->sort()->join(', ')),
+        ];
     }
 
     /**

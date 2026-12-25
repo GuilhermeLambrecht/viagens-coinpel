@@ -24,7 +24,7 @@ class EndOfAccessTest extends TestCase
 
     public function test_new_password_ends_the_access(): void
     {
-        $this->updateUser(['password' => 'provisoria-nova']);
+        $this->updateUser(['password' => 'provisoria-2']);
 
         $this->assertDatabaseEmpty('personal_access_tokens');
     }

@@ -28,15 +28,15 @@ class PackageRequest extends FormRequest
             'price' => $this->priceRules(),
         ];
 
-        // Quem já comprou conta com a viagem e os itens do dia da venda.
+        // Quem já comprou conta com a viagem e os itens do dia da venda. Só uma página aberta antes da primeira venda ainda envia os dois.
         if ($this->route('package')?->contracts()->exists()) {
-            return $rules;
+            return [...$rules, 'trip_id' => ['missing']];
         }
 
         return [
             ...$rules,
             'trip_id' => ['bail', 'required', 'integer', $this->tripWillStillHappen(...)],
-            'items' => ['required', 'array'],
+            'items' => ['required', 'list'],
             'items.*' => ['distinct', Rule::enum(PackageItem::class)],
         ];
     }
@@ -60,6 +60,7 @@ class PackageRequest extends FormRequest
     {
         return [
             'items.required' => 'Escolha pelo menos um item.',
+            'trip_id.missing' => 'O pacote acabou de ser vendido, então a viagem e os itens não mudam mais. Confira os dados e salve de novo.',
             ...$this->priceMessages('price'),
         ];
     }

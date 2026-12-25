@@ -41,20 +41,26 @@ class ClientListTest extends TestCase
     }
 
     #[TestWith(['joao'])]
+    #[TestWith(['joão pereira'])]
+    #[TestWith(['silva  joao'])]
+    #[TestWith(['53 984492078'])]
+    #[TestWith(['joao 048.247'])]
     #[TestWith(['joao.s@example'])]
     #[TestWith(['04824710006'])]
     #[TestWith(['048.247.100-06'])]
     #[TestWith(['984492078'])]
     #[TestWith(['(53) 984492078'])]
     #[TestWith(['98449-2078'])]
+    #[TestWith(['( 53 ) 98449 - 2078'])]
+    #[TestWith(['048.247.100 - 06'])]
     public function test_search_finds_by_name_email_cpf_or_phone(string $search): void
     {
-        Client::factory()->create(['name' => 'João Silva', 'email' => 'joao.s@example.com', 'cpf' => '04824710006', 'phone' => '53984492078']);
-        Client::factory()->create(['name' => 'Maria Souza', 'email' => null, 'cpf' => '52998224725', 'phone' => '5332251234']);
+        Client::factory()->create(['name' => 'João Silva Pereira', 'email' => 'joao.s@example.com', 'cpf' => '04824710006', 'phone' => '53984492078']);
+        Client::factory()->create(['name' => 'Maria Silva', 'email' => null, 'cpf' => '52998224725', 'phone' => '5332251234']);
 
         $this->get('/clients?'.http_build_query(['search' => $search]))
             ->assertSee('João Silva')
-            ->assertDontSee('Maria Souza');
+            ->assertDontSee('Maria Silva');
     }
 
     public function test_list_is_filtered_by_city_and_state(): void

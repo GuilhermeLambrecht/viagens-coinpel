@@ -7,6 +7,7 @@ use App\Http\Requests\StatisticsRequest;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -19,14 +20,16 @@ class StatisticsController extends Controller
     public function __invoke(StatisticsRequest $request): View
     {
         $year = $request->year();
+        $statuses = $this->tripsByStatus($year);
 
         return view('statistics.index', [
             'year' => $year,
             'years' => $request->years(),
-            'statuses' => $this->tripsByStatus($year),
+            'statuses' => $statuses,
+            'percentages' => $this->percentages($statuses),
             'months' => $this->tripsByMonth($year),
-            'vehicles' => $this->ranking(Vehicle::query(), 'prefix', $year),
-            'drivers' => $this->ranking(Driver::query(), 'name', $year),
+            'vehicles' => $this->ranking(Vehicle::query(), fn (Builder $query) => $query->orderBy('prefix'), $year),
+            'drivers' => $this->ranking(Driver::query(), fn (Builder $query) => $query->orderAlphabetically(), $year),
         ]);
     }
 
@@ -47,6 +50,26 @@ class StatisticsController extends Controller
     }
 
     /**
+     * A parte de cada status, em números inteiros que somam 100. O que falta com o arredondamento vai para quem tem a maior sobra.
+     *
+     * @param  Collection<string, int>  $totals
+     * @return Collection<string, int|null>
+     */
+    private function percentages(Collection $totals): Collection
+    {
+        $sum = $totals->sum();
+
+        if ($sum === 0) {
+            return $totals->map(fn () => null);
+        }
+
+        $percentages = $totals->map(fn (int $total) => intdiv($total * 100, $sum));
+        $roundedUp = $totals->sortByDesc(fn (int $total) => $total * 100 % $sum)->take(100 - $percentages->sum());
+
+        return $percentages->map(fn (int $percentage, string $status) => $percentage + ($roundedUp->has($status) ? 1 : 0));
+    }
+
+    /**
      * Total de viagens de cada mês, de janeiro (1) a dezembro (12).
      *
      * @return Collection<int, int>
@@ -62,14 +85,14 @@ class StatisticsController extends Controller
     }
 
     /**
-     * Quem tem mais viagens no ano.
+     * Quem tem mais viagens no ano. Em um empate, vale a ordem que vem em $breakTies.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      * @return Collection<int, TModel>
      */
-    private function ranking(Builder $query, string $tieBreaker, int $year): Collection
+    private function ranking(Builder $query, Closure $breakTies, int $year): Collection
     {
         $trips = fn (Builder $query) => $query->departingIn($year)->notCanceled();
 
@@ -77,7 +100,7 @@ class StatisticsController extends Controller
             ->whereHas('trips', $trips)
             ->withCount(['trips' => $trips])
             ->orderByDesc('trips_count')
-            ->orderBy($tieBreaker)
+            ->tap($breakTies)
             ->orderBy('id')
             ->limit(self::RANKING_SIZE)
             ->get();

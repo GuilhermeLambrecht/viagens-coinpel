@@ -30,6 +30,17 @@ class DeleteTripTest extends TestCase
         $this->get('/trips')->assertSeeInOrder(['Editar viagem', 'Deletar viagem', 'Esta ação não pode ser desfeita.']);
     }
 
+    public function test_confirmation_tells_apart_trips_with_the_same_name(): void
+    {
+        $trip = Trip::factory()->make(['name' => 'ChocoFest', 'destination' => 'Gramado', 'departure_at' => '2026-12-28 08:00']);
+
+        $this->assertSame('ChocoFest (para Gramado, em 28/12/2026)', $trip->description());
+
+        $trip->save();
+
+        $this->get('/trips')->assertSee('ChocoFest (para Gramado, em ');
+    }
+
     public function test_trip_is_deleted_and_the_vehicle_and_driver_stay(): void
     {
         $trip = Trip::factory()->create();

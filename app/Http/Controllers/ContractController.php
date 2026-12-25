@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ContractStatus;
 use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ContractRequest;
 use App\Http\Requests\ListContractsRequest;
@@ -21,10 +22,23 @@ class ContractController extends Controller
         return $this->list($request);
     }
 
-    public function create(ListContractsRequest $request): View
+    /**
+     * A venda também abre pelo menu de uma viagem ou de um cliente, que já vem escolhido.
+     */
+    public function create(ListContractsRequest $request, ?Trip $trip = null, ?Client $client = null): View
     {
+        if ($trip && ! $trip->isForSale()) {
+            // Quando o formulário volta com um erro, o motivo já está no campo.
+            if (! $request->session()->has('errors')) {
+                $request->session()->now('error', "A viagem {$trip->name} não está à venda.");
+            }
+
+            $trip = null;
+        }
+
         return $this->list($request, new Contract)->with([
-            'clients' => Client::query()->orderAlphabetically()->orderBy('id')->get(),
+            'client' => $this->chosenClient($request, $client),
+            'purchase' => $trip?->id,
             'trips' => Trip::upcoming()
                 ->with(['vehicle', 'packages' => fn ($query) => $query->orderAlphabetically()->orderBy('id')])
                 ->withCount('soldSeats')
@@ -36,9 +50,9 @@ class ContractController extends Controller
 
     public function store(ContractRequest $request): RedirectResponse
     {
-        Contract::create($request->contractData());
+        $request->saveClient()->contracts()->create($request->contractData());
 
-        return redirect()->route('contracts.index')->with('success', 'Contrato cadastrado.');
+        return redirect()->route('contracts.index')->with('success', $request->hasNewClient() ? 'Cliente e contrato cadastrados.' : 'Contrato cadastrado.');
     }
 
     public function edit(ListContractsRequest $request, Contract $contract): View
@@ -53,15 +67,42 @@ class ContractController extends Controller
         return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato atualizado.');
     }
 
+    /**
+     * Um contrato pago é o registro de um dinheiro que entrou, e um cancelado pode ter sido pago antes. Só o pendente pode ter sido um engano.
+     */
     public function destroy(Request $request, Contract $contract): RedirectResponse
     {
+        $list = redirect()->route('contracts.index', $request->query());
+
+        if ($contract->status === ContractStatus::Paid) {
+            return $list->with('error', "O contrato de {$contract->description()} está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para \"Cancelado\".");
+        }
+
+        if ($contract->status === ContractStatus::Canceled) {
+            return $list->with('error', "O contrato de {$contract->description()} foi cancelado e fica guardado como histórico.");
+        }
+
         $contract->delete();
 
-        return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato deletado.');
+        return $list->with('success', 'Contrato deletado.');
     }
 
     /**
-     * Mostra a lista, com os clientes de cada viagem juntos. Quando recebe um contrato, abre por cima a gaveta com os dados dele.
+     * Quando o formulário volta com um erro, vale o cliente que estava nele, e não o do menu.
+     */
+    private function chosenClient(Request $request, ?Client $client): ?Client
+    {
+        if (! $request->session()->hasOldInput()) {
+            return $client;
+        }
+
+        $id = $request->old('client_id');
+
+        return is_scalar($id) && preg_match('/^[0-9]{1,18}$/D', (string) $id) ? Client::find($id) : null;
+    }
+
+    /**
+     * Mostra a lista na ordem das viagens, com os clientes de cada uma juntos. Quando recebe um contrato, abre por cima a gaveta com os dados dele.
      */
     private function list(ListContractsRequest $request, ?Contract $drawerContract = null): View
     {
@@ -70,13 +111,13 @@ class ContractController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
-            ->orderByDesc(Trip::select('departure_at')->whereColumn('trips.id', 'contracts.trip_id'))
-            ->orderByDesc('trip_id')
+            ->nextTripsFirst()
             ->orderAlphabetically('(select clients.name from clients where clients.id = contracts.client_id)')
             ->orderBy('id');
 
         return view('contracts.index', [
             'contracts' => $this->paginate($query, 'contracts.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerContract' => $drawerContract,
         ]);
     }

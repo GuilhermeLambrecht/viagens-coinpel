@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\LicenseCategory;
 use App\Enums\State;
 use App\Models\Concerns\HasCpfAndPhone;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 class Driver extends Model
 {
     /** @use HasFactory<DriverFactory> */
-    use HasCpfAndPhone, HasFactory, OrdersAlphabetically, Searchable;
+    use HasCpfAndPhone, HasFactory, LogsActivity, OrdersAlphabetically, Searchable;
 
     /**
      * @var list<string>
@@ -85,6 +86,25 @@ class Driver extends Model
     }
 
     /**
+     * Para conferir a CNH na hora de escolher quem vai dirigir.
+     */
+    public function licenseSummary(): string
+    {
+        if (! $this->hasLicense()) {
+            return 'Sem CNH cadastrada';
+        }
+
+        $validity = $this->licenseIsValidOn(today()) ? 'válida até' : 'vencida em';
+
+        return "CNH {$this->license_category->value}, {$validity} {$this->license_expires_at->format('d/m/Y')}";
+    }
+
+    public function canDrive(Vehicle $vehicle): bool
+    {
+        return $this->license_category?->canCarry($vehicle->capacity) ?? false;
+    }
+
+    /**
      * A foto fica fora da pasta pública. O "v" muda junto com ela, para o navegador não mostrar a antiga.
      */
     public function photoUrl(): ?string
@@ -95,7 +115,7 @@ class Driver extends Model
     }
 
     /**
-     * Salva a foto nova e apaga a anterior.
+     * Salva o motorista com a foto nova e apaga a anterior.
      */
     public function replacePhoto(UploadedFile $photo): void
     {
@@ -108,11 +128,43 @@ class Driver extends Model
         }
     }
 
+    public function activityName(): string
+    {
+        return "o motorista {$this->name}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'name' => $this->loggedField('Nome', $this->name),
+            'birth_date' => $this->personalField('Data de nascimento'),
+            'registration_number' => $this->personalField('Matrícula'),
+            'cpf' => $this->personalField('CPF'),
+            'rg' => $this->personalField('RG'),
+            'zip_code' => $this->personalField('CEP'),
+            'street' => $this->personalField('Logradouro'),
+            'street_number' => $this->personalField('Número'),
+            'city' => $this->personalField('Cidade'),
+            'state' => $this->personalField('Estado'),
+            'email' => $this->personalField('E-mail'),
+            'phone' => $this->personalField('Telefone'),
+            'license_number' => $this->personalField('Número da CNH'),
+            'license_category' => $this->personalField('Categoria da CNH'),
+            'license_expires_at' => $this->personalField('Validade da CNH'),
+            'photo_path' => $this->personalField('Foto'),
+        ];
+    }
+
     /**
      * @return list<string>
      */
     protected function searchableColumns(): array
     {
-        return ['name', 'email', 'registration_number', ...$this->searchableCpf()];
+        return ['name', 'email', 'registration_number'];
+    }
+
+    protected function searchableNumbers(): array
+    {
+        return self::searchableCpf();
     }
 }

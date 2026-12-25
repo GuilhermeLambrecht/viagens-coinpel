@@ -27,37 +27,47 @@ class TripAvailability
      */
     public function vehicleProblem(int $vehicleId): ?string
     {
-        if ($this->isAlreadySaved('vehicle_id', $vehicleId)) {
-            return null;
-        }
+        $seatsProblem = $this->isSaved('vehicle_id', $vehicleId) && $this->stillFits() ? null : $this->seatsProblem(Vehicle::findOrFail($vehicleId));
 
-        return $this->seatsProblem(Vehicle::findOrFail($vehicleId))
-            ?? $this->scheduleConflict('vehicle_id', $vehicleId, 'Este veículo');
+        return $seatsProblem ?? $this->scheduleConflict('vehicle_id', $vehicleId, 'Este veículo');
     }
 
     /**
-     * O motivo para o motorista não poder ser escolhido, ou null se ele está livre e com a CNH válida.
+     * O motivo para o motorista não poder ser escolhido, ou null se ele está livre e com a CNH certa para o veículo.
+     *
+     * @param  int|null  $vehicleId  Sem um veículo válido, a categoria da CNH ainda não é conferida.
      */
-    public function driverProblem(int $driverId): ?string
+    public function driverProblem(int $driverId, ?int $vehicleId): ?string
     {
-        if ($this->isAlreadySaved('driver_id', $driverId)) {
-            return null;
-        }
+        // A CNH depende do veículo. Se só ele mudou, ela é conferida de novo.
+        $vehicleIsSaved = $vehicleId === null || $this->isSaved('vehicle_id', $vehicleId);
 
-        return $this->licenseProblem(Driver::findOrFail($driverId))
-            ?? $this->scheduleConflict('driver_id', $driverId, 'Este motorista');
+        $licenseProblem = $this->isSaved('driver_id', $driverId) && $vehicleIsSaved && $this->stillFits()
+            ? null
+            : (new LicenseRules)->tripProblem(Driver::findOrFail($driverId), $vehicleId === null ? null : Vehicle::findOrFail($vehicleId), $this->arrival);
+
+        return $licenseProblem ?? $this->scheduleConflict('driver_id', $driverId, 'Este motorista');
     }
 
     /**
-     * Com o mesmo horário e a mesma escolha, uma viagem antiga pode ser concluída ou corrigida sem nova conferência.
+     * Se a viagem já tinha este veículo ou motorista. Cancelada, ela não ocupava ninguém, então tudo é conferido de novo.
      */
-    private function isAlreadySaved(string $field, int $id): bool
+    private function isSaved(string $field, int $id): bool
     {
-        return $this->trip
-            && $this->trip->status !== TripStatus::Canceled
-            && $this->trip->{$field} === $id
-            && $this->trip->departure_at->eq($this->departure)
-            && $this->trip->arrival_at->eq($this->arrival);
+        return $this->trip && $this->trip->status !== TripStatus::Canceled && $this->trip->{$field} === $id;
+    }
+
+    private function keepsSchedule(): bool
+    {
+        return $this->trip && $this->trip->departure_at->eq($this->departure) && $this->trip->arrival_at->eq($this->arrival);
+    }
+
+    /**
+     * O que já estava salvo continua valendo. Depois da chegada, até com o horário corrigido: a CNH ou a capacidade podem não ser mais as do dia da viagem.
+     */
+    private function stillFits(): bool
+    {
+        return $this->keepsSchedule() || $this->arrival->isPast();
     }
 
     private function seatsProblem(Vehicle $vehicle): ?string
@@ -67,23 +77,13 @@ class TripAvailability
         return $sold > $vehicle->capacity ? "Este veículo tem menos lugares do que os {$sold} já vendidos nesta viagem." : null;
     }
 
-    private function licenseProblem(Driver $driver): ?string
+    private function scheduleConflict(string $field, int $id, string $subject): ?string
     {
-        if (! $driver->hasLicense()) {
-            return 'Este motorista não tem CNH cadastrada.';
-        }
-
-        if ($driver->licenseIsValidOn($this->arrival)) {
+        // Um conflito que já estava salvo não impede de corrigir os outros dados.
+        if ($this->isSaved($field, $id) && $this->keepsSchedule()) {
             return null;
         }
 
-        $verb = $driver->licenseIsValidOn(today()) ? 'vence' : 'venceu';
-
-        return "A CNH deste motorista {$verb} em {$driver->license_expires_at->format('d/m/Y')}, antes do fim da viagem.";
-    }
-
-    private function scheduleConflict(string $field, int $id, string $subject): ?string
-    {
         $other = Trip::query()
             ->occupying($this->departure, $this->arrival)
             ->where($field, $id)

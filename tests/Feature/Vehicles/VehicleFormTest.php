@@ -3,10 +3,12 @@
 namespace Tests\Feature\Vehicles;
 
 use App\Enums\Amenity;
+use App\Enums\LicenseCategory;
 use App\Enums\SeatType;
 use App\Enums\TripStatus;
 use App\Enums\VehicleType;
 use App\Models\Contract;
+use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -168,6 +170,38 @@ class VehicleFormTest extends TestCase
         $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 2, 'name' => 'Van']))->assertSessionHasNoErrors();
 
         $this->assertSame('Van', $vehicle->refresh()->name);
+    }
+
+    public function test_capacity_does_not_go_above_what_the_driver_can_drive(): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 7]);
+        $trip = Trip::factory()->for($vehicle)->for(Driver::factory()->create(['license_category' => LicenseCategory::B]))->create();
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 9]))
+            ->assertSessionHasErrors(['capacity' => "O motorista da viagem {$trip->nameWithDate()} não tem CNH D ou E."]);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 8]))->assertSessionHasNoErrors();
+
+        $trip->driver->update(['license_category' => LicenseCategory::D]);
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 9]))->assertSessionHasNoErrors();
+    }
+
+    #[TestWith([['status' => TripStatus::Canceled]], 'cancelada')]
+    #[TestWith([['departure_at' => '2026-01-10 08:00', 'arrival_at' => '2026-01-10 14:00']], 'já chegou')]
+    public function test_capacity_goes_up_when_the_trip_no_longer_needs_the_driver(array $trip): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 8]);
+        Trip::factory()->for($vehicle)->for(Driver::factory()->create(['license_category' => LicenseCategory::B]))->create($trip);
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 9]))->assertSessionHasNoErrors();
+    }
+
+    public function test_bus_with_the_wrong_driver_can_still_be_corrected(): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity' => 45]);
+        Trip::factory()->for($vehicle)->for(Driver::factory()->create(['license_category' => LicenseCategory::B]))->create();
+
+        $this->put("/vehicles/{$vehicle->id}", $this->validData(['capacity' => 46]))->assertSessionHasNoErrors();
     }
 
     public function test_amenities_cleared_before_an_error_stay_cleared(): void

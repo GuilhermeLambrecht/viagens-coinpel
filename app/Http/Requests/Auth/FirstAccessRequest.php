@@ -20,7 +20,7 @@ class FirstAccessRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'password' => ['bail', 'required', 'string', Password::min(8), 'confirmed', $this->differentFromProvisional(...)],
+            'password' => ['bail', 'required', 'string', Password::defaults(), 'confirmed', $this->differentFromProvisional(...)],
         ];
     }
 

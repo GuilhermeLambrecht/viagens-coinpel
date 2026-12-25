@@ -59,7 +59,7 @@ class PackageController extends Controller
     }
 
     /**
-     * Mostra a lista, na mesma ordem das viagens. Quando recebe um pacote, abre por cima a gaveta com os dados dele.
+     * Mostra a lista na ordem das viagens. Quando recebe um pacote, abre por cima a gaveta com os dados dele.
      */
     private function list(ListPackagesRequest $request, ?Package $drawerPackage = null): View
     {
@@ -68,12 +68,13 @@ class PackageController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('item'), fn ($query, $item) => $query->whereJsonContains('items', $item))
             ->when($request->validated('status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
-            ->orderByDesc(Trip::select('departure_at')->whereColumn('trips.id', 'packages.trip_id'))
+            ->nextTripsFirst()
             ->orderAlphabetically()
             ->orderBy('id');
 
         return view('packages.index', [
             'packages' => $this->paginate($query, 'packages.index'),
+            'activeFilters' => $request->activeFilters(),
             'drawerPackage' => $drawerPackage,
             'trips' => $drawerPackage ? $this->tripsFor($drawerPackage) : null,
         ]);
@@ -86,6 +87,6 @@ class PackageController extends Controller
      */
     private function tripsFor(Package $package): Collection
     {
-        return Trip::upcoming()->orWhere('id', $package->trip_id)->orderBy('departure_at')->orderBy('id')->get();
+        return Trip::upcoming()->orWhere('id', $package->trip_id)->with('vehicle')->orderBy('departure_at')->orderBy('id')->get();
     }
 }

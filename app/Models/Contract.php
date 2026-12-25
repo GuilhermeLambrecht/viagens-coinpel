@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\ContractStatus;
 use App\Models\Concerns\FormatsPrice;
+use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
+use App\Models\Concerns\OrdersByTrip;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ContractFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Contract extends Model
 {
     /** @use HasFactory<ContractFactory> */
-    use FormatsPrice, HasFactory, OrdersAlphabetically, Searchable;
+    use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, OrdersByTrip, Searchable;
+
+    /** Como aparece a compra sem pacote. */
+    public const SINGLE_TICKET = 'Passagem avulsa';
 
     /**
      * @var list<string>
@@ -76,7 +81,7 @@ class Contract extends Model
 
     public function purchaseName(): string
     {
-        return $this->package->name ?? 'Passagem avulsa';
+        return $this->package->name ?? self::SINGLE_TICKET;
     }
 
     /**
@@ -92,15 +97,41 @@ class Contract extends Model
         return $this->formatPrice($this->price);
     }
 
+    public function activityName(): string
+    {
+        return "o contrato de {$this->description()}";
+    }
+
+    public function activityFields(): array
+    {
+        return [
+            'client_id' => $this->loggedField('Cliente', $this->client->name),
+            'trip_id' => $this->loggedField('Viagem', $this->trip->fullName()),
+            'package_id' => $this->loggedField('Compra', $this->purchaseName()),
+            'price' => $this->loggedField('Valor', $this->formattedPrice()),
+            'status' => $this->loggedField('Situação', $this->status->label()),
+        ];
+    }
+
     /**
      * @return list<string>
      */
     protected function searchableColumns(): array
     {
         return [
-            '(select clients.name from clients where clients.id = contracts.client_id)',
+            $this->clientColumn('name'),
             '(select trips.name from trips where trips.id = contracts.trip_id)',
-            "coalesce((select packages.name from packages where packages.id = contracts.package_id), 'Passagem avulsa')",
+            "coalesce((select packages.name from packages where packages.id = contracts.package_id), '".self::SINGLE_TICKET."')",
         ];
+    }
+
+    protected function searchableNumbers(): array
+    {
+        return array_map($this->clientColumn(...), Client::searchableCpf());
+    }
+
+    private function clientColumn(string $column): string
+    {
+        return "(select {$column} from clients where clients.id = contracts.client_id)";
     }
 }

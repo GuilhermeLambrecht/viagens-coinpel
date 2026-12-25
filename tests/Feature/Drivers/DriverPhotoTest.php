@@ -91,10 +91,22 @@ class DriverPhotoTest extends TestCase
         $this->driver->replacePhoto(UploadedFile::fake()->image('foto.jpg'));
 
         $this->get('/drivers')->assertSee($this->driver->photoUrl());
-        $this->get($this->driver->photoUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($this->driver->photoUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'max-age=3600, private');
 
         $this->post('/logout');
         $this->get($this->driver->photoUrl())->assertRedirect('/login');
+    }
+
+    public function test_photo_missing_from_the_disk_is_not_found(): void
+    {
+        $driver = Driver::factory()->create();
+        $driver->replacePhoto(UploadedFile::fake()->image('carlos.jpg'));
+
+        $this->get($driver->photoUrl())->assertOk();
+
+        Storage::delete($driver->photo_path);
+
+        $this->get($driver->photoUrl())->assertNotFound();
     }
 
     public function test_photo_is_deleted_with_the_driver(): void

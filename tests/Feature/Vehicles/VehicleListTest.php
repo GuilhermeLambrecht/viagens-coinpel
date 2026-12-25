@@ -69,6 +69,12 @@ class VehicleListTest extends TestCase
         $this->get('/vehicles?type=aviao')->assertRedirect('/vehicles');
     }
 
+    public function test_search_is_limited_to_255_letters(): void
+    {
+        $this->get('/vehicles?search='.str_repeat('a', 255))->assertOk();
+        $this->get('/vehicles?search='.str_repeat('a', 256))->assertRedirect('/vehicles');
+    }
+
     public function test_empty_list_shows_a_message(): void
     {
         $this->get('/vehicles')->assertSee('Nenhum veículo encontrado.');

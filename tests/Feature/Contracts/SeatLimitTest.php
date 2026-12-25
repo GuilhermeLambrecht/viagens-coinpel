@@ -27,7 +27,7 @@ class SeatLimitTest extends TestCase
         $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
 
-        $this->trip = Trip::factory()->for(Vehicle::factory()->state(['capacity' => 3]))->create([
+        $this->trip = Trip::factory()->for(Vehicle::factory()->state(['prefix' => 202, 'capacity' => 3]))->create([
             'name' => 'ChocoFest',
             'departure_at' => '2026-12-28 08:00',
             'arrival_at' => '2026-12-28 14:00',
@@ -50,30 +50,51 @@ class SeatLimitTest extends TestCase
     {
         $this->sell($sold);
 
-        $this->get('/contracts/create')->assertSee("<optgroup label=\"ChocoFest - 28/12/2026 ({$seats})\" >", false);
+        $this->get('/contracts/create')->assertSee("<optgroup label=\"ChocoFest - 28/12/2026 08:00, veículo 202 ({$seats})\" >", false);
     }
 
     public function test_full_trip_is_listed_but_cannot_be_chosen(): void
     {
         $this->sell(3);
 
-        $this->get('/contracts/create')->assertSee('<optgroup label="ChocoFest - 28/12/2026 (lotada)" disabled>', false);
+        $this->get('/contracts/create')->assertSee('<optgroup label="ChocoFest - 28/12/2026 08:00, veículo 202 (lotada)" disabled>', false);
+    }
+
+    public function test_trip_that_filled_up_during_the_sale_must_be_chosen_again(): void
+    {
+        $this->sell(2);
+        $page = fn () => $this->from('/contracts/create')->followingRedirects()->post('/contracts', [...$this->validData(), 'status' => '']);
+        $chosen = '<option value="'.$this->trip->id.'" selected>';
+
+        $page()->assertSee($chosen, false);
+
+        // Escolhida e desativada, a opção não seria enviada, e o segundo erro diria só que o campo é obrigatório.
+        $this->sell(1);
+
+        $page()->assertSee(self::IS_FULL)->assertDontSee($chosen, false);
+    }
+
+    public function test_sale_opened_from_a_trip_that_filled_up_says_it_only_once(): void
+    {
+        $page = "/trips/{$this->trip->id}/contracts/create";
+        $this->sell(3);
+
+        $this->from($page)->post('/contracts', $this->validData())->assertRedirect($page);
+
+        $this->get($page)->assertSee(self::IS_FULL)->assertDontSee('não está à venda');
+        $this->get($page)->assertSee('A viagem ChocoFest não está à venda.');
     }
 
     public function test_canceled_contract_frees_the_seat(): void
     {
         $this->sell(2);
-        $canceled = $this->sell(1, ContractStatus::Canceled);
+        $contract = $this->sell(1);
+
+        $this->post('/contracts', $this->validData())->assertSessionHasErrors(['purchase' => self::IS_FULL]);
+
+        $this->put("/contracts/{$contract->id}", ['status' => 'canceled'])->assertSessionHasNoErrors();
 
         $this->post('/contracts', $this->validData())->assertSessionHasNoErrors();
-
-        // O lugar já foi vendido para outra pessoa, então o contrato cancelado não volta.
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])->assertSessionHasErrors(['status' => self::IS_FULL]);
-        $this->assertSame(ContractStatus::Canceled, $canceled->refresh()->status);
-
-        $this->trip->soldSeats()->first()->update(['status' => ContractStatus::Canceled]);
-
-        $this->put("/contracts/{$canceled->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
     }
 
     public function test_contract_of_a_full_trip_can_still_be_paid_or_canceled(): void

@@ -9,6 +9,6 @@
             <x-input size="login" name="password" label="Senha" type="password" autocomplete="current-password" required />
         </div>
 
-        <x-button type="submit" class="mt-[30px] h-[45px]! text-lg">Entrar</x-button>
+        <x-button type="submit" class="mt-[30px] h-[45px]! text-lg" data-busy="Entrando…">Entrar</x-button>
     </form>
 </x-layouts.auth>

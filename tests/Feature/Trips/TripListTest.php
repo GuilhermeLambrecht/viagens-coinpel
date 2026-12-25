@@ -22,6 +22,8 @@ class TripListTest extends TestCase
     {
         parent::setUp();
 
+        // A ordem da lista depende do dia de hoje.
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -37,13 +39,56 @@ class TripListTest extends TestCase
             ->assertSeeInOrder(['Em andamento', 'ChocoFest', '30/03/2027', '15:00', 'Pelotas', 'Gramado', '202 - Ônibus', 'Turismo', 'Carlos', 'Editar viagem']);
     }
 
-    public function test_most_recent_trips_come_first(): void
+    public function test_next_trips_come_first_and_then_the_most_recent_ones(): void
     {
-        Trip::factory()->create(['name' => 'Antiga', 'departure_at' => '2026-01-10 08:00']);
-        Trip::factory()->create(['name' => 'Futura', 'departure_at' => '2027-05-10 08:00']);
-        Trip::factory()->create(['name' => 'Atual', 'departure_at' => '2026-12-22 08:00']);
+        $this->tripFrom('2026-01-10 08:00', '2026-01-10 14:00', 'Antiga');
+        $this->tripFrom('2027-05-10 08:00', '2027-05-10 14:00', 'Distante');
+        $this->tripFrom('2026-12-22 08:00', '2026-12-22 14:00', 'Ontem');
+        $this->tripFrom('2026-12-28 08:00', '2026-12-28 14:00', 'Próxima');
+        $this->tripFrom('2026-12-22 20:00', '2026-12-23 12:00', 'Na estrada');
+        $this->tripFrom('2026-12-24 08:00', '2026-12-24 14:00', 'Desmarcada')->update(['status' => TripStatus::Canceled]);
 
-        $this->get('/trips')->assertSeeInOrder(['Futura', 'Atual', 'Antiga']);
+        $this->get('/trips')->assertSeeInOrder(['Na estrada', 'Próxima', 'Distante', 'Desmarcada', 'Ontem', 'Antiga']);
+    }
+
+    #[TestWith(['from=2026-12-28', ['Dia 28', 'Dia 29']])]
+    #[TestWith(['until=2026-12-28', ['Dia 27', 'Dia 28']])]
+    #[TestWith(['from=2026-12-28&until=2026-12-28', ['Dia 28']])]
+    #[TestWith(['from=2026-12-28&until=2026-12-28&status=canceled', []])]
+    public function test_list_is_filtered_by_the_day_of_departure(string $filters, array $expected): void
+    {
+        $names = ['Dia 27', 'Dia 28', 'Dia 29'];
+
+        $this->tripFrom('2026-12-27 23:59', '2026-12-28 06:00', $names[0]);
+        $this->tripFrom('2026-12-28 23:59', '2026-12-29 06:00', $names[1]);
+        $this->tripFrom('2026-12-29 00:00', '2026-12-29 06:00', $names[2]);
+
+        $page = $this->get("/trips?{$filters}")->assertOk()->assertSee('(filtro ligado)');
+
+        foreach ($names as $name) {
+            in_array($name, $expected) ? $page->assertSee($name) : $page->assertDontSee($name);
+        }
+    }
+
+    public function test_period_that_ends_before_it_starts_is_explained(): void
+    {
+        // O navegador já avisa antes de enviar, mesmo com o painel fechado.
+        $this->get('/trips')->assertSee(':min="from"', false)->assertSee('@invalid.capture="open || ', false);
+
+        $this->get('/trips?from=2026-12-29&until=2026-12-28')->assertRedirect('/trips')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+
+        $this->get('/activities?from=2026-12-29&until=2026-12-28')->assertRedirect('/activities')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+    }
+
+    #[TestWith(['from=28/12/2026'])]
+    #[TestWith(['from=28/12/2026&until=2026-12-28'])]
+    #[TestWith(['until=0026-12-28'])]
+    #[TestWith(['until[]=2026-12-28'])]
+    public function test_invalid_period_shows_the_whole_list_with_a_warning(string $filter): void
+    {
+        $this->get("/trips?{$filter}")->assertRedirect('/trips')->assertSessionHas('error', 'Busca ou filtro inválido. A lista mostra tudo.');
     }
 
     #[TestWith(['chocofest'])]
@@ -78,16 +123,21 @@ class TripListTest extends TestCase
 
     public function test_list_does_not_run_one_query_per_trip(): void
     {
-        Trip::factory()->count(5)->create();
+        Trip::factory()->count(8)->create();
 
         DB::enableQueryLog();
         $this->get('/trips')->assertOk();
 
-        $this->assertLessThanOrEqual(6, count(DB::getQueryLog()));
+        $this->assertLessThanOrEqual(7, count(DB::getQueryLog()));
     }
 
     public function test_empty_list_shows_a_message(): void
     {
         $this->get('/trips')->assertSee('Nenhuma viagem encontrada.');
+    }
+
+    private function tripFrom(string $departure, string $arrival, string $name): Trip
+    {
+        return Trip::factory()->create(['name' => $name, 'departure_at' => $departure, 'arrival_at' => $arrival]);
     }
 }

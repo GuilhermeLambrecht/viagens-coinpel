@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\ContractStatus;
+use App\Enums\LicenseCategory;
 use App\Enums\TripStatus;
 use App\Models\Contract;
 use App\Models\Driver;
@@ -28,6 +29,8 @@ class TripAvailabilityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->travelTo('2026-12-23 10:00');
 
         $this->vehicle = Vehicle::factory()->create();
         $this->driver = Driver::factory()->create(['license_expires_at' => '2027-12-31']);
@@ -94,6 +97,15 @@ class TripAvailabilityTest extends TestCase
         $this->assertDatabaseCount('trips', 2);
     }
 
+    public function test_leaving_earlier_checks_the_vehicle_and_the_driver_again(): void
+    {
+        $this->chocoFest(['departure_at' => '2027-03-30 06:00', 'arrival_at' => '2027-03-30 07:30']);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_time' => '07:00']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_time' => '07:30']))->assertSessionHasNoErrors();
+    }
+
     public function test_other_vehicle_and_driver_can_travel_at_the_same_time(): void
     {
         $this->chocoFest(['vehicle_id' => Vehicle::factory(), 'driver_id' => Driver::factory()]);
@@ -138,6 +150,7 @@ class TripAvailabilityTest extends TestCase
 
     public function test_old_conflict_does_not_block_other_changes(): void
     {
+        $this->travelTo('2027-03-31');
         $this->chocoFest();
         $old = $this->chocoFest(['name' => 'Beto Carrero']);
 
@@ -147,10 +160,10 @@ class TripAvailabilityTest extends TestCase
         $this->assertSame(TripStatus::Completed, $old->status);
 
         // Com o horário mudado, os dois são conferidos de novo.
-        $this->put("/trips/{$old->id}", $this->validData(['arrival_time' => '15:00']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+        $this->put("/trips/{$old->id}", $this->validData(['status' => 'completed', 'arrival_time' => '15:00']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
 
         // Com só o motorista trocado, o veículo não é conferido.
-        $this->put("/trips/{$old->id}", $this->validData(['driver_id' => Driver::factory()->create()->id]))->assertSessionHasNoErrors();
+        $this->put("/trips/{$old->id}", $this->validData(['status' => 'completed', 'driver_id' => Driver::factory()->create()->id]))->assertSessionHasNoErrors();
     }
 
     public function test_driver_without_a_license_is_rejected(): void
@@ -198,13 +211,116 @@ class TripAvailabilityTest extends TestCase
 
     public function test_old_trip_can_be_completed_or_canceled_after_the_driver_lost_the_license(): void
     {
+        $this->travelTo('2027-03-31');
         $trip = $this->chocoFest();
         $this->driver->update(['license_number' => null, 'license_category' => null, 'license_expires_at' => null]);
 
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'completed']))->assertSessionHasNoErrors();
         $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
 
-        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'in_progress']))->assertSessionHasErrors('driver_id');
+        // Cancelada, ela não prendia ninguém, então volta a ser conferida.
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'completed']))->assertSessionHasErrors('driver_id');
+    }
+
+    #[TestWith(['2027-03-31 10:00', '16:00'])]
+    #[TestWith(['2027-03-30 13:00', '12:30'])]
+    public function test_time_of_a_trip_that_arrived_is_corrected_even_if_the_vehicle_and_the_driver_changed(string $now, string $arrival): void
+    {
+        $trip = $this->chocoFest();
+        Contract::factory()->count(3)->for($trip)->create();
+
+        $this->travelTo($now);
+        $this->vehicle->update(['capacity' => 2]);
+        $this->driver->update(['license_category' => LicenseCategory::B, 'license_expires_at' => '2027-03-29']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['arrival_time' => $arrival, 'status' => 'completed']))->assertSessionHasNoErrors();
+        $trip->refresh()->update(['status' => TripStatus::InProgress]);
+
+        // Quem não fez a viagem é conferido, e a CNH de quem fez também, se o veículo for outro.
+        $this->put("/trips/{$trip->id}", $this->validData(['driver_id' => Driver::factory()->withoutLicense()->create()->id]))->assertSessionHasErrors('driver_id');
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 2])->id]))->assertSessionHasErrors('vehicle_id');
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 46])->id]))->assertSessionHasErrors('driver_id');
+
+        // E a viagem que ainda vai acontecer também.
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_date' => '2027-04-05', 'arrival_date' => '2027-04-05']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+    }
+
+    #[TestWith(['B'])]
+    #[TestWith(['C'])]
+    #[TestWith(['AB'])]
+    #[TestWith(['AC'])]
+    public function test_more_than_8_passengers_require_a_bus_license(string $category): void
+    {
+        $this->driver->update(['license_category' => $category]);
+
+        $this->vehicle->update(['capacity' => 9]);
+        $this->post('/trips', $this->validData())
+            ->assertSessionHasErrors(['driver_id' => "Este veículo leva 9 passageiros e exige CNH D ou E. A deste motorista é {$category}."])
+            ->assertSessionDoesntHaveErrors('vehicle_id');
+
+        $this->vehicle->update(['capacity' => 8]);
+        $this->post('/trips', $this->validData())->assertSessionHasNoErrors();
+    }
+
+    #[TestWith(['D'])]
+    #[TestWith(['E'])]
+    #[TestWith(['AD'])]
+    #[TestWith(['AE'])]
+    public function test_bus_license_serves_any_vehicle(string $category): void
+    {
+        $this->driver->update(['license_category' => $category]);
+
+        foreach ([8, 9] as $capacity) {
+            $this->vehicle->update(['capacity' => $capacity]);
+            $this->post('/trips', $this->validData(['departure_date' => "2027-04-0{$capacity}", 'arrival_date' => "2027-04-0{$capacity}"]))->assertSessionHasNoErrors();
+        }
+    }
+
+    #[TestWith([8])]
+    #[TestWith([9])]
+    public function test_motorcycle_license_never_serves(int $capacity): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::A]);
+        $this->vehicle->update(['capacity' => $capacity]);
+
+        $this->post('/trips', $this->validData())->assertSessionHasErrors(['driver_id' => 'A CNH deste motorista é só para moto.']);
+    }
+
+    public function test_changing_only_the_vehicle_checks_the_license_again(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+        $this->vehicle->update(['capacity' => 8]);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 46])->id]))
+            ->assertSessionHasErrors(['driver_id' => 'Este veículo leva 46 passageiros e exige CNH D ou E. A deste motorista é B.']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 7])->id]))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_old_trip_with_the_wrong_license_can_still_be_corrected(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['name' => 'Praia']))->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData(['arrival_time' => '15:00']))->assertSessionHasErrors('driver_id');
+        $this->put("/trips/{$trip->id}", $this->validData(['status' => 'canceled']))->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasErrors('driver_id');
+    }
+
+    public function test_unknown_vehicle_shows_only_its_own_error(): void
+    {
+        $this->driver->update(['license_category' => LicenseCategory::B]);
+
+        $this->post('/trips', $this->validData(['vehicle_id' => 999999]))
+            ->assertSessionHasErrors('vehicle_id')
+            ->assertSessionDoesntHaveErrors('driver_id');
+
+        // O que não depende do veículo continua aparecendo.
+        $this->driver->update(['license_category' => LicenseCategory::A]);
+        $this->post('/trips', $this->validData(['vehicle_id' => 999999]))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
     }
 
     public function test_everyone_who_already_bought_must_fit_in_the_new_vehicle(): void
@@ -216,7 +332,7 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 2])->id]))
             ->assertSessionHasErrors(['vehicle_id' => 'Este veículo tem menos lugares do que os 3 já vendidos nesta viagem.']);
 
-        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 3])->id]))
+        $this->put("/trips/{$trip->id}", $this->validData(['vehicle_id' => Vehicle::factory()->create(['capacity' => 3])->id, 'confirmed' => '1']))
             ->assertSessionHasNoErrors();
     }
 
@@ -229,7 +345,7 @@ class TripAvailabilityTest extends TestCase
         $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasErrors('vehicle_id');
 
         $this->vehicle->update(['capacity' => 3]);
-        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasNoErrors();
+        $this->put("/trips/{$trip->id}", $this->validData(['confirmed' => '1']))->assertSessionHasNoErrors();
     }
 
     public function test_invalid_times_show_only_their_own_error(): void
