@@ -9,6 +9,7 @@ use App\Models\Contract;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\SeatSale;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
@@ -240,6 +241,24 @@ class ChooseClientTest extends TestCase
         $this->get($page)->assertSee($this->encoded(['isNew' => true]), false)->assertSee('value="Bruno Costa"', false)->assertSee('selected>Passagem avulsa', false);
 
         $this->assertDatabaseEmpty('contracts');
+    }
+
+    public function test_change_is_still_noticed_after_the_page_expires(): void
+    {
+        $this->app['env'] = 'production';
+
+        $page = "/trips/{$this->trip->id}/contracts/create";
+        $sale = ['purchase' => (string) $this->trip->id, 'seen' => SeatSale::find($this->trip->id)->offer()];
+        $expire = fn () => $this->withHeader('referer', url($page))->post('/contracts', ['_token' => 'vencido', ...$sale])->assertRedirect($page);
+
+        // A tela mostra o valor novo, mas envia o de antes, que é o que o cliente ouviu.
+        $expire();
+        $this->trip->update(['ticket_price' => 80]);
+        $this->get($page)->assertSee('Passagem avulsa - R$ 80,00')->assertSee(Js::from($sale)->toHtml(), false);
+
+        $expire();
+        $this->trip->update(['status' => TripStatus::Canceled]);
+        $this->get($page)->assertSee('A viagem ChocoFest não está à venda.');
     }
 
     private function assertNotForSale(): void

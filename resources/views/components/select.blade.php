@@ -2,7 +2,8 @@
 
 {{--
     Com :placeholder="false", a primeira opção já vem escolhida. O compact usa a seta pequena, para campos estreitos.
-    Uma opção também pode ser um grupo: ['label' => ..., 'options' => [...]]. Com 'disabled' => true, ele aparece, mas não dá para escolher.
+    Uma opção também pode ser um grupo: ['label' => ..., 'options' => [...]]. Com 'disabled' => true, ele aparece, mas não dá para escolher,
+    e uma opção dele que já estava escolhida deixa de estar.
 --}}
 
 <x-field :$name :$label :$size>
@@ -28,7 +29,7 @@
                 @if (is_array($text))
                     <optgroup label="{{ $text['label'] }}" @disabled($text['disabled'] ?? false)>
                         @foreach ($text['options'] as $groupKey => $groupText)
-                            <option value="{{ $groupKey }}" @selected((string) old($name, $value) === (string) $groupKey)>{{ $groupText }}</option>
+                            <option value="{{ $groupKey }}" @selected(! ($text['disabled'] ?? false) && (string) old($name, $value) === (string) $groupKey)>{{ $groupText }}</option>
                         @endforeach
                     </optgroup>
                 @else

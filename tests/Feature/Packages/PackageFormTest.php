@@ -131,7 +131,7 @@ class PackageFormTest extends TestCase
         $this->trip->update(['status' => TripStatus::Canceled]);
         $other = $this->tripLeavingAt('2026-12-30 08:00', ['status' => TripStatus::Canceled]);
 
-        $this->get("/packages/{$package->id}/edit")->assertSee('ChocoFest - 28/12/2026');
+        $this->get("/packages/{$package->id}/edit")->assertSee("ChocoFest - 28/12/2026 08:00, veículo {$this->trip->vehicle->prefix} (cancelada)");
         $this->put("/packages/{$package->id}", $this->validData(['name' => 'Nome certo']))->assertSessionHasNoErrors();
         $this->put("/packages/{$package->id}", $this->validData(['trip_id' => $other->id]))->assertSessionHasErrors('trip_id');
 

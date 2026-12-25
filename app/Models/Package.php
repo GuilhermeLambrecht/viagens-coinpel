@@ -80,7 +80,7 @@ class Package extends Model
     {
         return [
             'name' => $this->loggedField('Nome', $this->name),
-            'trip_id' => $this->loggedField('Viagem', $this->trip->nameWithDate()),
+            'trip_id' => $this->loggedField('Viagem', $this->trip->fullName()),
             'price' => $this->loggedField('Valor', $this->formattedPrice()),
             'items' => $this->loggedField('Itens inclusos', $this->items->map->label()->sort()->join(', ')),
         ];

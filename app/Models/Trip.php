@@ -207,7 +207,15 @@ class Trip extends Model
     }
 
     /**
-     * Para escolher uma viagem em uma lista, já que o nome pode se repetir.
+     * Para não confundir duas viagens de mesmo nome no mesmo dia, uma com outro horário ou outro veículo.
+     */
+    public function fullName(): string
+    {
+        return "{$this->name} - {$this->departure_at->format('d/m/Y H:i')}, veículo {$this->vehicle->prefix}";
+    }
+
+    /**
+     * Para citar uma viagem em uma mensagem ou no log, já que o nome pode se repetir.
      */
     public function nameWithDate(): string
     {

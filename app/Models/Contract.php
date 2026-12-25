@@ -102,7 +102,7 @@ class Contract extends Model
     {
         return [
             'client_id' => $this->loggedField('Cliente', $this->client->name),
-            'trip_id' => $this->loggedField('Viagem', $this->trip->nameWithDate()),
+            'trip_id' => $this->loggedField('Viagem', $this->trip->fullName()),
             'package_id' => $this->loggedField('Compra', $this->purchaseName()),
             'price' => $this->loggedField('Valor', $this->formattedPrice()),
             'status' => $this->loggedField('Situação', $this->status->label()),

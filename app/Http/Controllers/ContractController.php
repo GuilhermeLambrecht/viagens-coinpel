@@ -27,7 +27,11 @@ class ContractController extends Controller
     public function create(ListContractsRequest $request, ?Trip $trip = null, ?Client $client = null): View
     {
         if ($trip && ! $trip->isForSale()) {
-            $request->session()->now('error', "A viagem {$trip->name} não está à venda.");
+            // Quando o formulário volta com um erro, o motivo já está no campo.
+            if (! $request->session()->has('errors')) {
+                $request->session()->now('error', "A viagem {$trip->name} não está à venda.");
+            }
+
             $trip = null;
         }
 

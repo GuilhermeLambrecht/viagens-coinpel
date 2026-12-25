@@ -87,6 +87,6 @@ class PackageController extends Controller
      */
     private function tripsFor(Package $package): Collection
     {
-        return Trip::upcoming()->orWhere('id', $package->trip_id)->orderBy('departure_at')->orderBy('id')->get();
+        return Trip::upcoming()->orWhere('id', $package->trip_id)->with('vehicle')->orderBy('departure_at')->orderBy('id')->get();
     }
 }
