@@ -3,11 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\ContractStatus;
+use App\Models\Activity;
+use App\Models\Client;
 use App\Models\Contract;
+use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Tests\TestCase;
 
 class SaveOneAtATimeTest extends TestCase
@@ -70,6 +75,40 @@ class SaveOneAtATimeTest extends TestCase
 
         $this->post("/users/{$other->id}/block")->assertRedirect('/login');
         $this->assertFalse($other->refresh()->isBlocked());
+    }
+
+    public function test_password_changed_during_the_wait_ends_the_session(): void
+    {
+        $contract = Contract::factory()->create();
+
+        $this->post('/logout');
+        $this->post('/login', ['email' => $this->user->email, 'password' => 'password'])->assertRedirect('/trips');
+        $this->get('/contracts')->assertOk();
+
+        $this->duringTheWait(fn () => User::query()->whereKey($this->user->id)->update(['password' => Hash::make('outra-senha-1')]));
+
+        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertRedirect('/login');
+        $this->assertSame(ContractStatus::Pending, $contract->refresh()->status);
+    }
+
+    public function test_nothing_is_saved_by_halves_when_the_server_fails(): void
+    {
+        $trip = Trip::factory()->create();
+        $activities = Activity::count();
+
+        Contract::creating(fn () => throw new RuntimeException('Falha no meio da venda.'));
+
+        $response = $this->post('/contracts', [
+            'new_client' => '1',
+            ...Client::factory()->raw(['name' => 'Ana Paula', 'state' => 'RS']),
+            'purchase' => (string) $trip->id,
+            'status' => 'pending',
+        ]);
+
+        $this->assertSame('Falha no meio da venda.', $response->assertServerError()->exception->getMessage());
+
+        $this->assertDatabaseEmpty('clients');
+        $this->assertSame($activities, Activity::count());
     }
 
     /**
