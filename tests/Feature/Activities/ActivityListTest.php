@@ -105,6 +105,7 @@ class ActivityListTest extends TestCase
     }
 
     #[TestWith(['user=abc'])]
+    #[TestWith(['user=0'])]
     #[TestWith(['user=99999999999999999999'])]
     #[TestWith(['action=outra'])]
     #[TestWith(['module=outro'])]

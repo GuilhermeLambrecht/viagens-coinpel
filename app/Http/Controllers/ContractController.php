@@ -9,6 +9,7 @@ use App\Http\Requests\ListContractsRequest;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Trip;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -111,12 +112,14 @@ class ContractController extends Controller
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
+            ->when($request->validated('seller'), fn ($query, $seller) => $query->where('seller_id', $seller))
             ->nextTripsFirst()
             ->orderAlphabetically('(select clients.name from clients where clients.id = contracts.client_id)')
             ->orderBy('id');
 
         return view('contracts.index', [
             'contracts' => $this->paginate($query, 'contracts.index'),
+            'sellers' => User::query()->orderAlphabetically()->orderBy('id')->pluck('name', 'id')->all(),
             'activeFilters' => $request->activeFilters(),
             'drawerContract' => $drawerContract,
         ]);
