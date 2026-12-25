@@ -127,10 +127,40 @@ class ChangeLogTest extends TestCase
         $this->put("/contracts/{$contract->id}", ['status' => ContractStatus::Paid->value])->assertSessionHasNoErrors();
         $this->assertSame('Editou o contrato de Ana Martins na viagem ChocoFest', $this->lastActivity()->description);
         $this->assertSame('Situação: de Pendente para Pago', $this->lastActivity()->details);
+    }
 
-        $this->delete("/contracts/{$contract->id}");
-        $this->assertSame('Deletou o contrato de Ana Martins na viagem ChocoFest', $this->lastActivity()->description);
-        $this->assertSame($contract->id, $this->lastActivity()->record_id);
+    public function test_what_was_deleted_stays_in_the_log(): void
+    {
+        $trip = Trip::factory()->for(Vehicle::factory()->state(['prefix' => 202]))->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00']);
+        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for($trip)->create(['price' => 1390]);
+
+        $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
+
+        $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
+        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
+    }
+
+    public function test_moving_a_package_between_trips_with_the_same_name_is_recorded(): void
+    {
+        [$first, $second] = array_map(fn (int $prefix) => Trip::factory()
+            ->for(Vehicle::factory()->state(['prefix' => $prefix]))
+            ->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00', 'arrival_at' => '2026-12-28 22:00']), [202, 203]);
+
+        $package = Package::factory()->for($first)->create(['name' => 'Com hotel', 'price' => 390, 'items' => [PackageItem::Lodging]]);
+
+        $this->put("/packages/{$package->id}", ['name' => 'Com hotel', 'trip_id' => $second->id, 'price' => '390,00', 'items' => ['lodging']])->assertSessionHasNoErrors();
+
+        $this->assertSame('Viagem: de ChocoFest - 28/12/2026 15:00, veículo 202 para ChocoFest - 28/12/2026 15:00, veículo 203', $this->lastActivity()->details);
+    }
+
+    public function test_personal_data_of_a_deleted_record_is_not_saved(): void
+    {
+        $client = Client::factory()->create($this->client(['city' => 'Rio Grande']));
+
+        $this->delete("/clients/{$client->id}")->assertSessionHas('success');
+
+        $this->assertSame('Nome: Ana Martins', $this->lastActivity()->details);
+        $this->assertNothingLeaked('11122233396', '53999990001', 'ana@example.com', 'Rio Grande');
     }
 
     public function test_driver_with_a_new_photo_is_recorded_once(): void

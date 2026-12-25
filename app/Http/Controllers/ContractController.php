@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ContractStatus;
 use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ContractRequest;
 use App\Http\Requests\ListContractsRequest;
@@ -66,11 +67,24 @@ class ContractController extends Controller
         return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato atualizado.');
     }
 
+    /**
+     * Um contrato pago é o registro de um dinheiro que entrou, e um cancelado pode ter sido pago antes. Só o pendente pode ter sido um engano.
+     */
     public function destroy(Request $request, Contract $contract): RedirectResponse
     {
+        $list = redirect()->route('contracts.index', $request->query());
+
+        if ($contract->status === ContractStatus::Paid) {
+            return $list->with('error', "O contrato de {$contract->description()} está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para \"Cancelado\".");
+        }
+
+        if ($contract->status === ContractStatus::Canceled) {
+            return $list->with('error', "O contrato de {$contract->description()} foi cancelado e fica guardado como histórico.");
+        }
+
         $contract->delete();
 
-        return redirect()->route('contracts.index', $request->query())->with('success', 'Contrato deletado.');
+        return $list->with('success', 'Contrato deletado.');
     }
 
     /**
