@@ -37,6 +37,16 @@ abstract class ListRequest extends FormRequest
     }
 
     /**
+     * O id de um usuário.
+     *
+     * @return list<string>
+     */
+    protected function userFilter(): array
+    {
+        return ['bail', 'nullable', 'integer', 'min:1'];
+    }
+
+    /**
      * A busca e os filtros que estão ligados.
      *
      * @return array<string, mixed>

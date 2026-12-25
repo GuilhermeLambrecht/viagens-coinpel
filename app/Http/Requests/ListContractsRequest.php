@@ -15,6 +15,7 @@ class ListContractsRequest extends ListRequest
         return [
             'status' => ['nullable', Rule::enum(ContractStatus::class)],
             'trip_status' => ['nullable', Rule::enum(TripStatus::class)],
+            'seller' => $this->userFilter(),
         ];
     }
 }

@@ -25,6 +25,8 @@ class ContractFormTest extends TestCase
 
     private const NOT_FOR_SALE = 'Esta opção não está mais à venda. Escolha outra.';
 
+    private User $seller;
+
     private Client $client;
 
     private Trip $trip;
@@ -36,7 +38,8 @@ class ContractFormTest extends TestCase
         parent::setUp();
 
         $this->travelTo('2026-12-23 10:00');
-        $this->actingAs(User::factory()->create());
+        $this->seller = User::factory()->create(['name' => 'Maria Reis']);
+        $this->actingAs($this->seller);
 
         $this->client = Client::factory()->create(['name' => 'Ana Paula Martins', 'cpf' => '11122233396']);
         $this->trip = $this->tripLeavingAt('2026-12-28 08:00', ['name' => 'ChocoFest', 'origin' => 'Pelotas', 'destination' => 'Gramado', 'ticket_price' => 40]);
@@ -196,6 +199,32 @@ class ContractFormTest extends TestCase
         $this->assertTrue($contract->client->is($this->client));
         $this->assertNull($contract->package);
         $this->assertSame('40.00', $contract->price);
+    }
+
+    public function test_contract_keeps_who_sold_it(): void
+    {
+        $other = User::factory()->create(['name' => 'João Lima']);
+
+        $this->post('/contracts', $this->validData(['status' => 'pending', 'seller_id' => $other->id]))->assertSessionHasNoErrors();
+
+        $contract = Contract::sole();
+        $this->assertTrue($contract->seller->is($this->seller));
+
+        $this->actingAs($other)->put("/contracts/{$contract->id}", ['status' => 'paid', 'seller_id' => $other->id])->assertSessionHasNoErrors();
+
+        $this->assertSame(ContractStatus::Paid, $contract->refresh()->status);
+        $this->assertTrue($contract->seller->is($this->seller));
+        $this->get("/contracts/{$contract->id}/edit")->assertSeeInOrder(['Vendido por:', 'Maria Reis', 'Situação:']);
+    }
+
+    public function test_old_contract_without_a_seller_can_still_be_edited(): void
+    {
+        $contract = Contract::factory()->create(['seller_id' => null]);
+
+        $this->get("/contracts/{$contract->id}/edit")->assertSeeInOrder(['Vendido por:', 'Não informado']);
+        $this->put("/contracts/{$contract->id}", ['status' => 'paid'])->assertSessionHasNoErrors();
+
+        $this->assertNull($contract->refresh()->seller);
     }
 
     public function test_drawer_shows_what_was_sold(): void

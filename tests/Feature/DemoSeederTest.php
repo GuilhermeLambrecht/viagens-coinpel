@@ -34,6 +34,15 @@ class DemoSeederTest extends TestCase
             ->assertSeeInOrder(['Saem nas próximas 24 horas', 'Prova FURG', 'Pelotas para Rio Grande']);
     }
 
+    public function test_the_first_administrator_sold_the_examples(): void
+    {
+        [$admin] = User::factory()->count(2)->create();
+
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(7, $admin->sales()->count());
+    }
+
     public function test_every_example_is_accepted_by_the_forms(): void
     {
         $this->seed(DemoSeeder::class);

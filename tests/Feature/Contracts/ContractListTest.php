@@ -104,6 +104,54 @@ class ContractListTest extends TestCase
         $this->get('/contracts?status=gratis')->assertRedirect('/contracts');
     }
 
+    public function test_list_is_filtered_by_who_sold(): void
+    {
+        $maria = User::factory()->blocked()->create(['name' => 'Maria Reis']);
+        $joao = User::factory()->create(['name' => 'João Lima']);
+        $trip = $this->trip('ChocoFest');
+
+        $this->contract('Ana Martins', $trip, ['seller_id' => $maria->id, 'status' => ContractStatus::Paid]);
+        $this->contract('Bruno Silveira', $trip, ['seller_id' => $maria->id]);
+        $this->contract('Rosa Teixeira', $trip, ['seller_id' => $joao->id]);
+        $this->contract('Venda antiga', $trip);
+
+        $this->get('/contracts')->assertSeeInOrder(['Vendido por:', 'Todos', 'João Lima', 'Maria Reis', 'Ana Martins', 'Bruno Silveira', 'Rosa Teixeira', 'Venda antiga']);
+
+        $this->get("/contracts?seller={$maria->id}")
+            ->assertSee('<option value="'.$maria->id.'" selected>Maria Reis</option>', false)
+            ->assertSeeInOrder(['2 contratos encontrados', 'Ana Martins', 'Bruno Silveira'])
+            ->assertDontSee('Rosa Teixeira')->assertDontSee('Venda antiga');
+
+        $this->get("/contracts?seller={$maria->id}&status=paid")->assertSee('Ana Martins')->assertDontSee('Bruno Silveira');
+        $this->get('/contracts?seller='.PHP_INT_MAX)->assertSee('Nenhum contrato encontrado.');
+    }
+
+    #[TestWith(['maria'])]
+    #[TestWith(['0'])]
+    #[TestWith(['-1'])]
+    #[TestWith(['9999999999999999999'])]
+    public function test_invalid_seller_shows_the_whole_list(string $seller): void
+    {
+        $this->get("/contracts?seller={$seller}")->assertRedirect('/contracts')->assertSessionHas('error', 'Busca ou filtro inválido. A lista mostra tudo.');
+    }
+
+    /**
+     * A lista não mostra o vendedor, então a cliente Maria sumiria no meio das vendas da Maria sem ninguém entender.
+     */
+    public function test_search_does_not_look_in_the_name_of_the_seller(): void
+    {
+        $trip = $this->trip('ChocoFest');
+        $maria = User::factory()->create(['name' => 'Maria Reis']);
+
+        $this->contract('Maria Souza', $trip);
+        $this->contract('Bruno Silveira', $trip, ['seller_id' => $maria->id]);
+
+        $this->get('/contracts?search=maria')->assertSee('Maria Souza')->assertDontSee('Bruno Silveira');
+
+        // Só o nome do filtro: a tabela não tem esta coluna.
+        $this->assertSame(1, substr_count($this->get('/contracts')->getContent(), 'Vendido por'));
+    }
+
     public function test_contract_of_a_canceled_trip_has_a_tag(): void
     {
         $trip = $this->trip('Fenadoce');

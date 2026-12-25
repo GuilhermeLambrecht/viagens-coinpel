@@ -148,7 +148,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, e **Estatísticas** resume as viagens de cada ano |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou e quem vendeu, e **Estatísticas** resume as viagens de cada ano |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -188,7 +188,7 @@ tests/Feature/          Testes por módulo
 
 ## Banco de dados
 
-Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato com um cliente.
+Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato de um cliente, feito por um usuário.
 
 ```mermaid
 erDiagram
@@ -198,6 +198,7 @@ erDiagram
     trips ||--o{ contracts : "é vendida em"
     packages |o--o{ contracts : "é vendido em"
     clients ||--o{ contracts : "compra"
+    users |o--o{ contracts : "vende"
     users ||--o{ personal_access_tokens : "usa a API com"
 
     vehicles {
@@ -273,6 +274,7 @@ erDiagram
         bigint package_id FK "vazio na passagem avulsa"
         numeric price "valor no dia da venda"
         varchar status "pendente, pago ou cancelado"
+        bigint seller_id FK "quem vendeu, vazio nos mais antigos"
     }
 
     users {
@@ -313,7 +315,7 @@ erDiagram
 ## Decisões
 
 - **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
-- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem ou pacote com contrato. O sistema avisa o motivo, e o banco também impede.
+- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem, pacote ou usuário com contrato. O usuário que tem vendas pode ser bloqueado. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa servir para a viagem:** valer até o dia da chegada e ter a categoria do veículo. Com mais de 8 passageiros, o Código de Trânsito exige D ou E ([artigo 143](https://www.ctbdigital.com.br/artigo/art143)), que só podem ser tiradas a partir dos 21 anos ([artigo 145](https://www.ctbdigital.com.br/artigo/art145)). Até 8, só a de moto não serve.
 - **Enquanto a viagem não chega, a CNH que ela exige fica protegida.** O motorista não pode perder, rebaixar nem encurtar essa CNH, e o veículo não passa de 8 lugares se quem vai dirigir não tem D ou E.
@@ -326,6 +328,7 @@ erDiagram
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato guarda quem fez a venda:** é quem estava no sistema na hora, sem campo para preencher e sem troca depois. Aparece ao abrir o contrato e no filtro **Vendido por**. A busca não procura por esse nome, porque a lista não o mostra: "ana" traria as vendas da Ana junto com as compras da cliente Ana. Ao abrir um contrato de antes dessa regra, aparece "Não informado".
 - **Só um contrato pendente pode ser deletado,** porque pode ser um engano. O pago registra um dinheiro que entrou, e o cancelado conta uma venda que foi desfeita.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **A venda começa de onde a pessoa estiver.** O menu "..." de uma viagem ou de um cliente abre a venda com ele já escolhido. O cliente é achado enquanto se digita o nome ou o CPF, e quem não tem cadastro é cadastrado junto com a compra. Se a venda for recusada, o cliente novo também não é salvo.

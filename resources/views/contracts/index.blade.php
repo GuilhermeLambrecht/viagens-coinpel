@@ -9,6 +9,7 @@
             <x-slot:filters>
                 <x-toolbar.filter name="status" label="Situação" placeholder="Todas" :options="App\Enums\ContractStatus::options()" />
                 <x-toolbar.filter name="trip_status" label="Status da viagem" :options="App\Enums\TripStatus::options()" />
+                <x-toolbar.filter name="seller" label="Vendido por" :options="$sellers" />
             </x-slot:filters>
         </x-toolbar>
     </x-slot:toolbar>

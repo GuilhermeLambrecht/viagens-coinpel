@@ -20,6 +20,7 @@
             @endif
             <x-details.item label="Valor">{{ $contract->formattedPrice() }}</x-details.item>
             <x-details.item label="Data da venda">{{ $contract->created_at->format('d/m/Y') }}</x-details.item>
+            <x-details.item label="Vendido por">{{ $contract->sellerName() }}</x-details.item>
         </dl>
     @else
         @include('contracts.client')

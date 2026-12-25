@@ -31,6 +31,7 @@ class Contract extends Model
         'client_id',
         'trip_id',
         'package_id',
+        'seller_id',
         'price',
         'status',
     ];
@@ -79,6 +80,21 @@ class Contract extends Model
         return $this->belongsTo(Package::class);
     }
 
+    /**
+     * Quem estava no sistema na hora da venda. Os contratos mais antigos não têm.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function sellerName(): string
+    {
+        return $this->seller->name ?? 'Não informado';
+    }
+
     public function purchaseName(): string
     {
         return $this->package->name ?? self::SINGLE_TICKET;
@@ -108,6 +124,7 @@ class Contract extends Model
             'client_id' => $this->loggedField('Cliente', $this->client->name),
             'trip_id' => $this->loggedField('Viagem', $this->trip->fullName()),
             'package_id' => $this->loggedField('Compra', $this->purchaseName()),
+            'seller_id' => $this->loggedField('Vendido por', $this->sellerName()),
             'price' => $this->loggedField('Valor', $this->formattedPrice()),
             'status' => $this->loggedField('Situação', $this->status->label()),
         ];

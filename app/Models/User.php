@@ -11,6 +11,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -89,6 +90,14 @@ class User extends Authenticatable
     protected function email(): Attribute
     {
         return Attribute::set(fn (string $value) => Str::lower($value));
+    }
+
+    /**
+     * @return HasMany<Contract, $this>
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Contract::class, 'seller_id');
     }
 
     public function isBlocked(): bool
