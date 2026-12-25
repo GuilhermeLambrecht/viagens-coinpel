@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Users;
 
+use App\Enums\ContractStatus;
+use App\Models\Contract;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,7 +21,7 @@ class DeleteUserTest extends TestCase
         parent::setUp();
 
         $this->admin = User::factory()->create();
-        $this->user = User::factory()->create(['email' => 'maria@example.com']);
+        $this->user = User::factory()->create(['name' => 'Maria Reis', 'email' => 'maria@example.com']);
 
         $this->actingAs($this->admin);
     }
@@ -53,6 +55,35 @@ class DeleteUserTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->get('/trips')->assertRedirect('/login');
+    }
+
+    public function test_user_who_sold_is_only_blocked(): void
+    {
+        // Um contrato cancelado também é histórico.
+        $contract = Contract::factory()->for($this->user, 'seller')->create(['status' => ContractStatus::Canceled]);
+
+        $this->delete("/users/{$this->user->id}?search=maria")
+            ->assertRedirect('/users?search=maria')
+            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas registradas e não pode ser deletado. Para tirar o acesso, use "Bloquear usuário".');
+
+        $this->post("/users/{$this->user->id}/block")->assertSessionHas('success');
+
+        $this->delete("/users/{$this->user->id}")
+            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas registradas e não pode ser deletado. O acesso já está bloqueado.');
+
+        $this->assertModelExists($this->user);
+        $this->assertTrue($contract->refresh()->seller->is($this->user));
+    }
+
+    public function test_user_can_be_deleted_after_their_only_sale(): void
+    {
+        $contract = Contract::factory()->for($this->user, 'seller')->create();
+        Contract::factory()->for($this->admin, 'seller')->create();
+
+        $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
+        $this->delete("/users/{$this->user->id}")->assertSessionHas('success', 'Usuário deletado.');
+
+        $this->assertModelMissing($this->user);
     }
 
     public function test_nobody_deletes_their_own_account(): void
