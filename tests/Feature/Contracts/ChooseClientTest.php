@@ -43,26 +43,57 @@ class ChooseClientTest extends TestCase
     #[TestWith(['ana martins'])]
     #[TestWith(['ANA'])]
     #[TestWith(['111.222'])]
+    #[TestWith(['111222333-96'])]
+    #[TestWith(['111 222 333 96'])]
     #[TestWith(['11122233396'])]
     public function test_client_is_found_by_name_or_cpf(string $search): void
     {
-        Client::factory()->create(['name' => 'Bruno Costa', 'cpf' => '52998224725', 'email' => null, 'phone' => '53984490000']);
+        // O e-mail e o telefone não aparecem na lista, então ninguém é achado por eles.
+        Client::factory()->create(['name' => 'Bruno Costa', 'cpf' => '52998224725', 'email' => 'ana.martins@example.com', 'phone' => '11122233396']);
 
         $this->getJson('/clients/search?'.http_build_query(['search' => $search]))->assertOk()->assertExactJson([
             'clients' => [['id' => $this->client->id, 'name' => 'Ana Paula Martins', 'cpf' => '111.222.333-96']],
-            'isFull' => false,
+            'hasMore' => false,
         ]);
     }
 
-    public function test_search_shows_the_first_six_in_alphabetical_order(): void
+    public function test_names_that_start_with_the_text_come_first(): void
     {
-        foreach (['Lima Zeca', 'Lima Érica', 'Lima Davi', 'Lima Fábio', 'Lima Bia', 'Lima Caio', 'Lima Aldo'] as $name) {
+        foreach (['Ana Lima', 'Lima Zeca', 'Lima Érica', 'Lima Davi', 'Lima Fábio', 'Lima Bia', 'Lima Caio'] as $name) {
             Client::factory()->create(['name' => $name]);
         }
 
-        $response = $this->getJson('/clients/search?search=lima')->assertJsonPath('isFull', true);
+        $names = fn (bool $hasMore) => $this->getJson('/clients/search?search=lima')->assertJsonPath('hasMore', $hasMore)->json('clients.*.name');
 
-        $this->assertSame(['Lima Aldo', 'Lima Bia', 'Lima Caio', 'Lima Davi', 'Lima Érica', 'Lima Fábio'], $response->json('clients.*.name'));
+        $this->assertSame(['Lima Bia', 'Lima Caio', 'Lima Davi', 'Lima Érica', 'Lima Fábio', 'Lima Zeca'], $names(hasMore: true));
+
+        // Com exatamente seis, não há mais ninguém para achar.
+        Client::where('name', 'Lima Caio')->delete();
+
+        $this->assertSame(['Lima Bia', 'Lima Davi', 'Lima Érica', 'Lima Fábio', 'Lima Zeca', 'Ana Lima'], $names(hasMore: false));
+    }
+
+    public function test_cpf_that_starts_with_the_numbers_comes_first(): void
+    {
+        Client::factory()->create(['name' => 'Ana Lima', 'cpf' => '11529982247']);
+        Client::factory()->create(['name' => 'Zeca Lima', 'cpf' => '52998224725']);
+
+        $this->assertSame(['Zeca Lima', 'Ana Lima'], $this->getJson('/clients/search?search=529.982')->json('clients.*.name'));
+    }
+
+    public function test_accents_do_not_change_who_comes_first(): void
+    {
+        Client::factory()->create(['name' => 'Bia Ângela']);
+        Client::factory()->create(['name' => 'Ângela Reis']);
+        Client::factory()->create(['name' => 'Ana Ângela']);
+
+        $this->assertSame(['Ângela Reis', 'Ana Ângela', 'Bia Ângela'], $this->getJson('/clients/search?search=angela')->json('clients.*.name'));
+    }
+
+    public function test_search_does_not_treat_symbols_as_wildcards(): void
+    {
+        $this->getJson('/clients/search?search=%25')->assertJsonPath('clients', []);
+        $this->getJson('/clients/search?search=a_a')->assertJsonPath('clients', []);
     }
 
     #[TestWith([''])]

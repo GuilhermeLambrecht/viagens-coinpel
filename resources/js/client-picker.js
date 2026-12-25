@@ -23,6 +23,7 @@ export default ({ url, client, text, isNew }) => ({
         const text = this.text.trim();
 
         if (this.client || ! text) {
+            this.message = '';
             this.close();
 
             return;
@@ -32,6 +33,11 @@ export default ({ url, client, text, isNew }) => ({
 
         // Durante a busca, o texto mudou, alguém foi escolhido ou o campo perdeu o foco. Esta resposta não serve mais.
         if (this.client || text !== this.text.trim() || document.activeElement !== this.$refs.search) {
+            return;
+        }
+
+        // O Enter e a pausa na digitação podem buscar o mesmo texto. A segunda resposta não pode mudar quem está destacado.
+        if (this.isOpen && this.searched === text) {
             return;
         }
 
@@ -46,9 +52,13 @@ export default ({ url, client, text, isNew }) => ({
             const response = await fetch(`${url}?${new URLSearchParams({ search: text })}`, { headers: { Accept: 'application/json' } });
 
             if (response.ok) {
-                const { clients, isFull } = await response.json();
+                const { clients, hasMore } = await response.json();
 
-                return { clients, message: isFull ? 'Digite mais para achar outros clientes.' : clients.length ? '' : 'Nenhum cliente encontrado.' };
+                return { clients, message: this.resultMessage(clients, hasMore) };
+            }
+
+            if (response.status === 401) {
+                return { clients: [], message: 'Sua sessão terminou. Recarregue a página para entrar de novo.' };
             }
         } catch {
             // Sem conexão, vale a mesma mensagem.
@@ -57,10 +67,18 @@ export default ({ url, client, text, isNew }) => ({
         return { clients: [], message: 'Não foi possível buscar os clientes. Tente de novo.' };
     },
 
-    // Quem muda o texto está procurando outra pessoa.
+    // Continua na tela ao sair do campo, para ninguém achar que o nome digitado já basta.
+    resultMessage(clients, hasMore) {
+        if (hasMore) {
+            return 'Escolha um cliente da lista ou digite mais.';
+        }
+
+        return clients.length ? 'Escolha um cliente da lista.' : 'Nenhum cliente encontrado.';
+    },
+
+    // Quem muda o texto está procurando outra pessoa. O aviso só muda com a resposta, senão o formulário subiria e desceria a cada letra.
     clear() {
         this.client = null;
-        this.message = '';
     },
 
     move(step) {
@@ -72,6 +90,13 @@ export default ({ url, client, text, isNew }) => ({
     },
 
     chooseOnEnter(event) {
+        // Segurado, o Enter escolheria o cliente e logo enviaria o formulário.
+        if (event.repeat) {
+            event.preventDefault();
+
+            return;
+        }
+
         // Com o cliente já escolhido, o Enter envia o formulário, como nos outros campos.
         if (this.client) {
             return;
@@ -111,13 +136,17 @@ export default ({ url, client, text, isNew }) => ({
     // Aproveita o que já foi digitado na busca.
     startNew() {
         const typed = this.client ? '' : this.text.trim();
-        const field = this.$root.querySelector(/^[\d.-]+$/.test(typed) ? '[name=cpf]' : '[name=name]');
+        const fields = this.newClientFields();
+        const field = /^[\d\s.-]+$/.test(typed) ? fields.cpf : fields.name;
+        const filled = Object.values(fields).filter((input) => input.value);
 
         this.close();
         this.isNew = true;
 
         this.whenShown(() => {
-            if (typed && ! field.value) {
+            // Com mais de um campo preenchido, o cadastro já tinha começado e volta como estava. Com um só, ele também veio da busca.
+            if (typed && filled.length <= 1) {
+                filled.forEach((input) => { input.value = ''; });
                 field.value = typed;
                 field.dispatchEvent(new Event('input', { bubbles: true }));
             }
@@ -126,9 +155,24 @@ export default ({ url, client, text, isNew }) => ({
         });
     },
 
+    // Procura o CPF ou o nome que já foi digitado, para mostrar se a pessoa tem cadastro.
     backToSearch() {
+        const { name, cpf } = this.newClientFields();
+        const typed = cpf.value || name.value;
+
+        if (typed) {
+            this.clear();
+            this.text = typed;
+        }
+
         this.isNew = false;
         this.whenShown(() => this.$refs.search.focus());
+    },
+
+    newClientFields() {
+        const inputs = this.$refs.newClient.querySelectorAll('input:not([type=hidden]), select');
+
+        return Object.fromEntries([...inputs].map((input) => [input.name, input]));
     },
 
     // O x-show só mostra os campos no próximo quadro da tela, e um campo escondido não recebe o foco.
