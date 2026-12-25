@@ -10,7 +10,12 @@
 
 <x-layouts.app :title="'Passageiros - '.$trip->name">
     <x-slot:toolbar>
-        <x-button variant="light" :href="route('trips.index', $query)" class="w-28">Voltar</x-button>
+        <div class="flex gap-[15px]">
+            <x-button variant="light" :href="route('trips.index', $query)" class="w-28">Voltar</x-button>
+            @if ($contracts->isNotEmpty() && ! $isCanceled)
+                <x-button :href="route('trips.boarding-list', ['trip' => $trip] + $query)">Lista de embarque</x-button>
+            @endif
+        </div>
     </x-slot:toolbar>
 
     <x-page-title>

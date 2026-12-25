@@ -44,7 +44,10 @@ class PassengerListTest extends TestCase
         $this->sell('Ana Martins');
 
         $this->get($page)->assertOk()
-            ->assertSee(route('trips.index', ['search' => 'choco', 'page' => 1]));
+            ->assertSee(route('trips.index', ['search' => 'choco', 'page' => 1]))
+            ->assertSee("/trips/{$this->trip->id}/boarding-list?search=choco&page=1");
+
+        $this->get("/trips/{$this->trip->id}/boarding-list?search=choco&page=1")->assertOk()->assertSee($page);
     }
 
     public function test_each_passenger_appears_with_what_was_bought_and_the_payment(): void
@@ -59,6 +62,21 @@ class PassengerListTest extends TestCase
             'Ana Martins', '111.222.333-96', '(53) 984492078', 'Não informado', 'ChocoFest com hotel', 'Pago',
             'Bruno Costa', '529.982.247-25', '(53) 32251234', '02/08/1987', 'Passagem avulsa', 'Pendente',
         ]);
+
+        $this->get("/trips/{$this->trip->id}/boarding-list")->assertOk()->assertSeeInOrder([
+            'Lista de embarque:', 'ChocoFest',
+            'Pelotas para Gramado', '202, placa IVS-2622', '28/12/2026 15:00', 'Carlos Vinícius', '29/12/2026 02:00',
+            '<td class="py-2.5">1</td>', 'Ana Martins', 'Não informado', '111.222.333-96', '(53) 984492078', 'ChocoFest com hotel',
+            '<td class="py-2.5">2</td>', 'Bruno Costa', '02/08/1987', '529.982.247-25', '(53) 32251234', 'Passagem avulsa',
+            'Situação em 23/12/2026 às 10:00.',
+        ], false);
+    }
+
+    public function test_paper_does_not_say_who_has_not_paid(): void
+    {
+        $this->sell('Ana Martins');
+
+        $this->get("/trips/{$this->trip->id}/boarding-list")->assertSee('Ana Martins')->assertDontSee('Pendente')->assertDontSee('R$');
     }
 
     public function test_names_follow_the_portuguese_alphabet(): void
@@ -67,7 +85,9 @@ class PassengerListTest extends TestCase
             $this->sell($name);
         }
 
-        $this->get("/trips/{$this->trip->id}/passengers")->assertSeeInOrder(['ana', 'Davi', 'Érica', 'Fábio', 'Zeca']);
+        foreach (['passengers', 'boarding-list'] as $page) {
+            $this->get("/trips/{$this->trip->id}/{$page}")->assertSeeInOrder(['ana', 'Davi', 'Érica', 'Fábio', 'Zeca']);
+        }
     }
 
     public function test_seats_and_money_are_added_up_without_the_canceled_contracts(): void
@@ -83,17 +103,22 @@ class PassengerListTest extends TestCase
         $page = $this->get("/trips/{$this->trip->id}/passengers")->assertDontSee('Davi Reis')->getContent();
 
         $this->assertSame(['Lugares vendidos' => '3', 'Lugares livres' => '43', 'Já pago' => 'R$ 1.430,50', 'Falta receber' => 'R$ 95,25'], $this->cards($page));
+
+        $this->get("/trips/{$this->trip->id}/boarding-list")->assertDontSee('Davi Reis')->assertSeeInOrder(['Passageiros:', '<dd class="inline">3</dd>'], false);
     }
 
-    public function test_trip_without_passengers(): void
+    public function test_trip_without_passengers_has_nothing_to_print(): void
     {
         $this->sell('Ana Martins', contract: ['status' => ContractStatus::Canceled]);
 
         $page = $this->get("/trips/{$this->trip->id}/passengers")->assertOk()
             ->assertSee('Nenhum passageiro nesta viagem.')
+            ->assertDontSee('boarding-list')
             ->getContent();
 
         $this->assertSame(['Lugares vendidos' => '0', 'Lugares livres' => '46', 'Já pago' => 'R$ 0,00', 'Falta receber' => 'R$ 0,00'], $this->cards($page));
+
+        $this->get("/trips/{$this->trip->id}/boarding-list")->assertOk()->assertSee('Nenhum passageiro nesta viagem.');
     }
 
     public function test_canceled_trip_still_shows_who_needs_to_be_warned(): void
@@ -103,10 +128,13 @@ class PassengerListTest extends TestCase
 
         $page = $this->get("/trips/{$this->trip->id}/passengers")->assertOk()
             ->assertSeeInOrder(['ChocoFest', 'Cancelada', 'Ana Martins', '(53) 984492078'])
+            ->assertDontSee('boarding-list')
             ->getContent();
 
         // Não há mais lugar à venda nem o que cobrar, mas o que já foi pago precisa ser devolvido.
         $this->assertSame(['Lugares vendidos' => '1', 'Já pago' => 'R$ 0,00'], $this->cards($page));
+
+        $this->get("/trips/{$this->trip->id}/boarding-list")->assertSeeInOrder(['ChocoFest', 'Cancelada']);
     }
 
     public function test_trip_that_already_happened_keeps_its_passengers(): void
@@ -115,7 +143,7 @@ class PassengerListTest extends TestCase
         $this->travelTo('2026-12-30 10:00');
         $this->trip->update(['status' => TripStatus::Completed]);
 
-        $this->get("/trips/{$this->trip->id}/passengers")->assertSee('Ana Martins');
+        $this->get("/trips/{$this->trip->id}/passengers")->assertSee('Ana Martins')->assertSee('boarding-list');
     }
 
     /**
@@ -131,9 +159,11 @@ class PassengerListTest extends TestCase
     {
         $this->sell('Ana Martins', ['birth_date' => $birthDate]);
 
-        $response = $this->get("/trips/{$this->trip->id}/passengers")->assertSee('Ana Martins');
+        foreach (['passengers', 'boarding-list'] as $page) {
+            $response = $this->get("/trips/{$this->trip->id}/{$page}")->assertSee('Ana Martins');
 
-        $isMinor ? $response->assertSee('Menor de idade') : $response->assertDontSee('Menor de idade');
+            $isMinor ? $response->assertSee('Menor de idade') : $response->assertDontSee('Menor de idade');
+        }
     }
 
     /**
@@ -184,6 +214,7 @@ class PassengerListTest extends TestCase
     }
 
     #[TestWith(['passengers'])]
+    #[TestWith(['boarding-list'])]
     public function test_only_who_is_logged_in_sees_the_passengers(string $page): void
     {
         $this->get("/trips/{$this->trip->id}/{$page}")->assertHeader('Cache-Control', 'no-store, private');

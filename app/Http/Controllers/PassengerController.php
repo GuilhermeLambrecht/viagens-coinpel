@@ -14,4 +14,12 @@ class PassengerController extends Controller
     {
         return view('passengers.index', ['trip' => $trip, 'contracts' => $trip->passengerContracts()]);
     }
+
+    /**
+     * A lista de embarque, que vai no papel com o motorista ou o guia.
+     */
+    public function print(Trip $trip): View
+    {
+        return view('passengers.print', ['trip' => $trip, 'contracts' => $trip->passengerContracts()]);
+    }
 }
