@@ -29,6 +29,7 @@ class DriverRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->removePunctuation('cpf', 'zip_code', 'phone');
+        $this->removeCountryCode('phone');
         $this->lowercaseEmail();
         $this->shortenLicenseYear();
     }

@@ -55,6 +55,30 @@ class ClientFormTest extends TestCase
         $this->assertDatabaseEmpty('clients');
     }
 
+    #[TestWith(['+55 53 98449-2078', '53984492078'])]
+    #[TestWith(['55 (53) 98449-2078', '53984492078'])]
+    #[TestWith(['+55 53 3225-1234', '5332251234'])]
+    #[TestWith(['55 53 3225-1234', '5332251234'])]
+    #[TestWith(['+55 98 3225-1234', '9832251234'])]
+    #[TestWith(['+55 55 98449-2078', '55984492078'])]
+    #[TestWith(['(55) 98449-2078', '55984492078'], 'DDD 55, de Santa Maria')]
+    #[TestWith(['(55) 3225-1234', '5532251234'], 'telefone fixo com o DDD 55')]
+    public function test_country_code_is_taken_out_of_the_phone(string $typed, string $saved): void
+    {
+        $this->post('/clients', $this->validData(['phone' => $typed]))->assertSessionHasNoErrors();
+
+        $this->assertSame($saved, Client::sole()->phone);
+    }
+
+    #[TestWith(['(05) 398449207'])]
+    #[TestWith(['(50) 98449-2078'])]
+    #[TestWith(['+1 53 98449-2078'])]
+    #[TestWith(['55 98449 20789'], 'DDD 55 com um número a mais, e não o DDD 98')]
+    public function test_phone_without_a_real_area_code_is_rejected(string $phone): void
+    {
+        $this->post('/clients', $this->validData(['phone' => $phone]))->assertSessionHasErrors('phone');
+    }
+
     public function test_cpf_cannot_be_repeated_but_a_family_can_share_the_email(): void
     {
         Client::factory()->create(['cpf' => '04824710006', 'email' => 'ana.martins@example.com']);

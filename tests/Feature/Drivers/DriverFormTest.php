@@ -148,6 +148,13 @@ class DriverFormTest extends TestCase
         $this->post('/drivers', $this->validData(['phone' => '(53) 32251234']))->assertSessionHasNoErrors();
     }
 
+    public function test_country_code_is_taken_out_of_the_phone(): void
+    {
+        $this->post('/drivers', $this->validData(['phone' => '+55 (53) 98449-2078']))->assertSessionHasNoErrors();
+
+        $this->assertSame('53984492078', Driver::sole()->phone);
+    }
+
     public function test_registration_cpf_email_and_license_cannot_be_repeated(): void
     {
         Driver::factory()->create([
