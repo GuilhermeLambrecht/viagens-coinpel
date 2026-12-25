@@ -28,7 +28,7 @@
             <x-statistics.card label="Viagens em {{ $year }}" :value="$total" />
 
             @foreach ([App\Enums\TripStatus::Completed, App\Enums\TripStatus::InProgress, App\Enums\TripStatus::Canceled] as $status)
-                <x-statistics.card :label="$status->pluralLabel()" :value="$statuses[$status->value]" :$total :color="$status->color()" />
+                <x-statistics.card :label="$status->pluralLabel()" :value="$statuses[$status->value]" :percentage="$percentages[$status->value]" :color="$status->color()" />
             @endforeach
         </dl>
 
