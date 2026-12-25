@@ -204,9 +204,13 @@ class LoginTest extends TestCase
 
     public function test_user_can_log_out(): void
     {
-        $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/login');
+        $this->actingAs(User::factory()->create())->withSession(['visto' => 'por quem saiu'])->get('/trips');
+        $token = session()->token();
+
+        $this->post('/logout')->assertRedirect('/login')->assertSessionMissing('visto');
 
         $this->assertGuest();
+        $this->assertNotSame($token, session()->token());
         $this->get('/trips')->assertRedirect('/login');
     }
 

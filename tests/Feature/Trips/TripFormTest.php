@@ -121,6 +121,20 @@ class TripFormTest extends TestCase
         $this->assertDatabaseEmpty('trips');
     }
 
+    #[TestWith(['arrival_date', '31/03/2027'])]
+    #[TestWith(['arrival_date', '2027-02-30'])]
+    #[TestWith(['arrival_time', '25:00'])]
+    #[TestWith(['driver_id', '999999'])]
+    #[TestWith(['vehicle_id', ''])]
+    public function test_invalid_value_does_not_change_a_saved_trip(string $field, string $value): void
+    {
+        $trip = Trip::factory()->create(['name' => 'Natal Luz']);
+
+        $this->put("/trips/{$trip->id}", $this->validData([$field => $value]))->assertSessionHasErrors($field);
+
+        $this->assertSame('Natal Luz', $trip->refresh()->name);
+    }
+
     public function test_year_typed_with_two_digits_is_rejected(): void
     {
         $this->post('/trips', $this->validData(['departure_date' => '0027-03-30']))

@@ -97,6 +97,15 @@ class TripAvailabilityTest extends TestCase
         $this->assertDatabaseCount('trips', 2);
     }
 
+    public function test_leaving_earlier_checks_the_vehicle_and_the_driver_again(): void
+    {
+        $this->chocoFest(['departure_at' => '2027-03-30 06:00', 'arrival_at' => '2027-03-30 07:30']);
+        $trip = $this->chocoFest();
+
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_time' => '07:00']))->assertSessionHasErrors(['vehicle_id', 'driver_id']);
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_time' => '07:30']))->assertSessionHasNoErrors();
+    }
+
     public function test_other_vehicle_and_driver_can_travel_at_the_same_time(): void
     {
         $this->chocoFest(['vehicle_id' => Vehicle::factory(), 'driver_id' => Driver::factory()]);
