@@ -14,7 +14,7 @@
     <x-select
         name="trip_id"
         label="Viagem"
-        :options="$trips->mapWithKeys(fn ($trip) => [$trip->id => $trip->nameWithDate()])"
+        :options="$trips->mapWithKeys(fn ($trip) => [$trip->id => $trip->fullName().($trip->status === App\Enums\TripStatus::Canceled ? ' (cancelada)' : '')])"
         :value="$package->trip_id"
         :placeholder="$trips->isEmpty() ? 'Nenhuma viagem disponível' : 'Selecione'"
         :disabled="$isSold"

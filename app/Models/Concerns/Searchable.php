@@ -18,18 +18,34 @@ trait Searchable
      * "ana martins" acha "Ana Paula Martins", e "maria chocofest" acha o contrato da Maria na ChocoFest.
      *
      * @param  Builder<static>  $query
+     * @param  list<string>|null  $columns  Para procurar só em algumas colunas.
      */
-    public function scopeSearch(Builder $query, string $text): void
+    public function scopeSearch(Builder $query, string $text, ?array $columns = null): void
     {
         foreach (explode(' ', $text) as $word) {
-            // Escapa os curingas do LIKE, para "_" e "%" serem buscados como texto.
-            $term = '%'.addcslashes($word, '\\%_').'%';
-
-            $query->where(function (Builder $query) use ($term) {
-                foreach ($this->searchableColumns() as $column) {
-                    $query->orWhereRaw("unaccent({$column}) ILIKE unaccent(?)", [$term]);
+            $query->where(function (Builder $query) use ($word, $columns) {
+                foreach ($columns ?? $this->searchableColumns() as $column) {
+                    $query->orWhereRaw("unaccent({$column}) ILIKE unaccent(?)", ['%'.$this->escapeWildcards($word).'%']);
                 }
             });
         }
+    }
+
+    /**
+     * Primeiro os que começam com o texto.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeStartingWithFirst(Builder $query, string $column, string $text): void
+    {
+        $query->orderByRaw("unaccent({$column}) ILIKE unaccent(?) desc", [$this->escapeWildcards($text).'%']);
+    }
+
+    /**
+     * Para "_" e "%", que são curingas do LIKE, serem buscados como texto.
+     */
+    private function escapeWildcards(string $text): string
+    {
+        return addcslashes($text, '\\%_');
     }
 }

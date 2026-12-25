@@ -21,6 +21,7 @@ class ContractListTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -39,16 +40,21 @@ class ContractListTest extends TestCase
 
     public function test_contracts_follow_the_order_of_the_trips_and_then_of_the_clients(): void
     {
-        $december = $this->trip('ChocoFest', '2026-12-28 08:00');
-        $january = $this->trip('Beto Carrero', '2027-01-10 08:00');
-        $sameTime = $this->trip('Serra Gaúcha', '2027-01-10 08:00');
+        $old = $this->trip('Prova FURG', '2026-12-10 08:00');
+        $onTheRoad = $this->trip('Natal Luz', '2026-12-23 08:00');
+        $next = $this->trip('ChocoFest', '2026-12-28 08:00');
+        $sameTime = $this->trip('Serra Gaúcha', '2026-12-28 08:00');
+        $canceled = $this->trip('Fenadoce', '2026-12-24 08:00');
+        $canceled->update(['status' => TripStatus::Canceled]);
 
-        $this->contract('Zilda Reis', $december);
-        $this->contract('Bruno Silveira', $january);
+        $this->contract('Antiga', $old);
+        $this->contract('Bruno Silveira', $next);
         $this->contract('Carla Nunes', $sameTime);
-        $this->contract('Ágata Souza', $january);
+        $this->contract('Ágata Souza', $next);
+        $this->contract('Desmarcada', $canceled);
+        $this->contract('Na estrada', $onTheRoad);
 
-        $this->get('/contracts')->assertSeeInOrder(['Carla Nunes', 'Ágata Souza', 'Bruno Silveira', 'Zilda Reis']);
+        $this->get('/contracts')->assertSeeInOrder(['Na estrada', 'Carla Nunes', 'Ágata Souza', 'Bruno Silveira', 'Desmarcada', 'Antiga']);
     }
 
     #[TestWith(['agata'])]

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\ContractStatus;
+use App\Enums\TripStatus;
 use App\Models\Contract;
 use App\Models\Trip;
 use App\Models\User;
@@ -53,6 +54,63 @@ class SoldTripTest extends TestCase
         $this->assertNotEquals($before, $this->trip->refresh()->getAttributes());
     }
 
+    public function test_canceling_asks_for_a_confirmation(): void
+    {
+        $this->sell(3);
+
+        $this->put($this->url(), $this->data(['status' => 'canceled']))->assertSessionHasErrors(['confirmed' => '3 pessoas já compraram esta viagem.']);
+        $this->assertSame(TripStatus::InProgress, $this->trip->refresh()->status);
+
+        $this->put($this->url(), $this->data(['status' => 'canceled', 'confirmed' => '1']))->assertSessionHas('success', 'Viagem atualizada.');
+        $this->assertSame(TripStatus::Canceled, $this->trip->refresh()->status);
+
+        // Já cancelada, ninguém mais conta com ela.
+        $this->put($this->url(), $this->data(['status' => 'canceled', 'destination' => 'Canela']))->assertSessionHasNoErrors();
+    }
+
+    public function test_canceling_after_the_trip_also_asks(): void
+    {
+        $this->sell(1);
+        $this->travelTo('2026-12-30 10:00');
+
+        $this->put($this->url(), $this->data(['status' => 'canceled']))->assertSessionHasErrors('confirmed');
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['departure_date' => '2027-01-05', 'arrival_date' => '2027-01-05']])]
+    public function test_reopening_asks_for_a_confirmation(array $changes): void
+    {
+        $this->sell(2);
+        $this->trip->update(['status' => TripStatus::Canceled]);
+
+        $this->put($this->url(), $this->data($changes))->assertSessionHasErrors(['confirmed' => '2 pessoas já compraram esta viagem.']);
+        $this->put($this->url(), $this->data([...$changes, 'confirmed' => '1']))->assertSessionHasNoErrors();
+
+        $this->assertSame(TripStatus::InProgress, $this->trip->refresh()->status);
+    }
+
+    #[TestWith([TripStatus::InProgress])]
+    #[TestWith([TripStatus::Canceled])]
+    public function test_moving_a_trip_to_the_past_or_to_the_future_asks_for_a_confirmation(TripStatus $status): void
+    {
+        $this->sell(1);
+        $this->trip->update(['status' => $status]);
+
+        $this->put($this->url(), $this->data(['status' => 'completed', 'departure_date' => '2026-12-20', 'arrival_date' => '2026-12-20']))->assertSessionHasErrors('confirmed');
+
+        $this->travelTo('2026-12-30 10:00');
+
+        $this->put($this->url(), $this->data(['departure_date' => '2027-01-05', 'arrival_date' => '2027-01-05']))->assertSessionHasErrors('confirmed');
+    }
+
+    public function test_window_tells_what_happens_when_canceling(): void
+    {
+        $this->sell(1);
+
+        $this->from($this->url('/edit'))->followingRedirects()->put($this->url(), $this->data(['status' => 'canceled']))
+            ->assertSeeInOrder(['Cancelar viagem já vendida', '1 pessoa já comprou esta viagem.', 'Voltar', 'Cancelar viagem']);
+    }
+
     public function test_page_opens_the_window_and_keeps_what_was_typed(): void
     {
         $this->sell(1);
@@ -81,7 +139,26 @@ class SoldTripTest extends TestCase
         $this->sell(2);
         $this->travelTo('2026-12-30 10:00');
 
-        $this->put($this->url(), $this->data(['destination' => 'Gramado']))->assertSessionHasNoErrors();
+        $this->put($this->url(), $this->data(['destination' => 'Gramado', 'arrival_time' => '15:00']))->assertSessionHasNoErrors();
+        $this->put($this->url(), $this->data(['status' => 'completed']))->assertSessionHasNoErrors();
+    }
+
+    public function test_trip_that_arrived_early_is_completed_without_asking(): void
+    {
+        $this->sell(2);
+        $this->travelTo('2026-12-28 13:00');
+
+        $this->put($this->url(), $this->data(['arrival_time' => '13:30']))->assertSessionHasErrors('confirmed');
+        $this->put($this->url(), $this->data(['arrival_time' => '12:30', 'status' => 'completed']))->assertSessionHasNoErrors();
+    }
+
+    public function test_canceled_trip_that_did_happen_is_completed_without_asking(): void
+    {
+        $this->sell(2);
+        $this->trip->update(['status' => TripStatus::Canceled]);
+        $this->travelTo('2026-12-30 10:00');
+
+        $this->put($this->url(), $this->data(['status' => 'completed']))->assertSessionHasNoErrors();
     }
 
     public function test_other_errors_come_before_the_window(): void

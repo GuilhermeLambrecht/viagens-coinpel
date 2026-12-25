@@ -51,7 +51,7 @@ trait LogsActivity
             }
         });
 
-        static::deleted(fn (self $record) => Activity::logChange(ActivityAction::Deleted, $record));
+        static::deleted(fn (self $record) => Activity::logChange(ActivityAction::Deleted, $record, $record->lastValues()));
     }
 
     /**
@@ -93,6 +93,17 @@ trait LogsActivity
         }
 
         return $lines ? implode("\n", $lines) : null;
+    }
+
+    /**
+     * O que havia no registro deletado, menos os dados pessoais. Depois disso, só o log sabe dizer.
+     */
+    private function lastValues(): string
+    {
+        return collect($this->activityFields())
+            ->reject(fn (array $field) => $field['isPersonal'])
+            ->map(fn (array $field) => "{$field['label']}: ".$this->activityValue($field['value']))
+            ->join("\n");
     }
 
     private function activityValue(string|int|null $value): string

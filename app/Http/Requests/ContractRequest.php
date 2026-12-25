@@ -29,8 +29,7 @@ class ContractRequest extends FormRequest
 
         return [
             ...$this->hasNewClient() ? $this->clientRules() : ['client_id' => ['bail', 'required', 'integer', Rule::exists(Client::class, 'id')]],
-            'purchase' => ['bail', 'required', 'regex:/^[0-9]{1,18}(-[0-9]{1,18})?$/D', $this->isForSale(...)],
-            'seen_price' => ['nullable', 'string'],
+            'purchase' => ['bail', 'required', $this->isForSale(...)],
             'status' => ['required', Rule::enum(ContractStatus::class)->except(ContractStatus::Canceled)],
         ];
     }
@@ -55,10 +54,10 @@ class ContractRequest extends FormRequest
 
     private function isForSale(string $attribute, mixed $value, Closure $fail): void
     {
-        $this->sale = SeatSale::find($value);
+        $this->sale = is_scalar($value) ? SeatSale::find($value) : null;
 
         if (! $this->sale) {
-            $fail('Escolha uma opção de uma viagem em andamento que ainda não saiu.');
+            $fail('Esta opção não está mais à venda. Escolha outra.');
         }
     }
 
@@ -72,15 +71,28 @@ class ContractRequest extends FormRequest
 
     private function checkSale(Validator $validator): void
     {
-        if (! $this->sale || $validator->errors()->isNotEmpty()) {
+        if (! $this->sale) {
             return;
         }
 
-        if (! $this->hasNewClient() && $problem = $this->sale->clientProblem($this->integer('client_id'))) {
-            $validator->errors()->add('client_id', $problem);
-        } elseif ($problem = $this->sale->seatsProblem() ?? $this->sale->priceProblem($this->input('seen_price'))) {
-            $validator->errors()->add('purchase', $problem);
+        $errors = $validator->errors();
+
+        if (! $this->hasNewClient() && ! $errors->has('client_id') && $problem = $this->sale->clientProblem($this->integer('client_id'))) {
+            $errors->add('client_id', $problem);
         }
+
+        // Vale mesmo com outros erros: a página volta com os dados novos, e a mudança passaria sem ninguém ver.
+        if ($problem = $this->sale->seatsProblem() ?? $this->changeProblem()) {
+            $errors->add('purchase', $problem);
+        }
+    }
+
+    /**
+     * O que a tela mostrava vem em "seen". Sem ele, não há com o que comparar.
+     */
+    private function changeProblem(): ?string
+    {
+        return $this->has('seen') ? $this->sale->changeProblem((array) $this->input('seen')) : null;
     }
 
     /**
@@ -110,7 +122,6 @@ class ContractRequest extends FormRequest
     {
         return [
             'client_id.required' => 'Escolha um cliente da lista.',
-            'purchase.regex' => 'Escolha uma opção válida no campo :attribute.',
         ];
     }
 

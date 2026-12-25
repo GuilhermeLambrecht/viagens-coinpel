@@ -67,11 +67,25 @@ class TripRequest extends FormRequest
         [$departure, $arrival] = [$this->moment('departure'), $this->moment('arrival')];
 
         if ($arrival->lte($departure)) {
-            $validator->errors()->add('arrival_time', 'A chegada deve ser depois da saída.');
+            $validator->errors()->add($arrival->isSameDay($departure) ? 'arrival_time' : 'arrival_date', 'A chegada deve ser depois da saída.');
         } elseif ($arrival->gt($departure->copy()->addDays(self::MAX_DAYS)) && $this->changesTheTrip(['departure_at', 'arrival_at'])) {
             $validator->errors()->add('arrival_date', 'Uma viagem dura no máximo '.self::MAX_DAYS.' dias. Confira a data de chegada.');
-        } elseif ($arrival->isPast() && $this->input('status') === TripStatus::InProgress->value && ! $this->route('trip')?->arrival_at->isPast()) {
+        } elseif ($arrival->isPast() && $this->input('status') === TripStatus::InProgress->value) {
+            $this->checkPastTrip($validator);
+        }
+    }
+
+    /**
+     * Com a chegada no passado, só continua em andamento a viagem que já estava assim, esperando alguém concluir.
+     */
+    private function checkPastTrip(Validator $validator): void
+    {
+        $trip = $this->route('trip');
+
+        if (! $trip?->arrival_at->isPast()) {
             $validator->errors()->add('arrival_date', 'Com esta data, a viagem já teria chegado. Confira o ano ou mude o status para "Concluída".');
+        } elseif ($trip->status !== TripStatus::InProgress) {
+            $validator->errors()->add('status', 'A data desta viagem já passou, e ela não volta para "Em andamento".');
         }
     }
 
@@ -116,21 +130,37 @@ class TripRequest extends FormRequest
     }
 
     /**
-     * Quem comprou conta com a rota e o horário do dia da venda. Mudar é permitido, mas só depois de confirmar na janela que este erro abre.
+     * Quem comprou conta com a viagem do dia da venda. Mudar é permitido, mas só depois de confirmar na janela que este erro abre.
      */
     private function checkSoldTrip(Validator $validator): void
     {
         $trip = $this->route('trip');
 
-        if (! $trip || $validator->errors()->isNotEmpty() || $this->boolean('confirmed') || ! $this->changesTheTrip(['departure_at', 'arrival_at', 'origin', 'destination'])) {
+        if (! $trip || $validator->errors()->isNotEmpty() || $this->boolean('confirmed') || ! $this->affectsWhoBought($trip)) {
             return;
         }
 
-        $people = Trip::notArrived()->withCount('soldSeats')->find($trip->id)?->sold_seats_count;
+        $people = $trip->soldSeats()->count();
 
         if ($people) {
             $validator->errors()->add('confirmed', $people === 1 ? '1 pessoa já comprou esta viagem.' : "{$people} pessoas já compraram esta viagem.");
         }
+    }
+
+    /**
+     * Cancelar sempre afeta. Reabrir ou mudar a rota e o horário só afeta se alguém ainda espera pela viagem: depois da chegada, é só uma correção.
+     */
+    private function affectsWhoBought(Trip $trip): bool
+    {
+        $wasCanceled = $trip->status === TripStatus::Canceled;
+
+        if ($this->input('status') === TripStatus::Canceled->value) {
+            return ! $wasCanceled;
+        }
+
+        $isAwaited = $trip->departure_at->isFuture() || $this->moment('arrival')->isFuture();
+
+        return $isAwaited && ($wasCanceled || $this->changesTheTrip(['departure_at', 'arrival_at', 'origin', 'destination']));
     }
 
     /**

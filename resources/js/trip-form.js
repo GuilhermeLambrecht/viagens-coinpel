@@ -36,6 +36,13 @@ export default (data) => ({
     suggested: '',
 
     init() {
+        const { departure_date: departure, arrival_date: arrival } = this.$root.elements;
+
+        // Com a duração de sempre, a chegada continua acompanhando a saída. Uma diferente foi a pessoa que escolheu.
+        if (arrival.valueAsNumber === departure.valueAsNumber + this.days * DAY) {
+            this.suggested = arrival.value;
+        }
+
         this.updateDuration();
         this.$root.querySelector('[aria-invalid=true]')?.focus();
     },

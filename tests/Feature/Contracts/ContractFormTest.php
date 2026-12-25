@@ -3,15 +3,19 @@
 namespace Tests\Feature\Contracts;
 
 use App\Enums\ContractStatus;
+use App\Enums\PackageItem;
 use App\Enums\TripStatus;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\SeatSale;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -19,7 +23,7 @@ class ContractFormTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const NOT_FOR_SALE = 'Escolha uma opção de uma viagem em andamento que ainda não saiu.';
+    private const NOT_FOR_SALE = 'Esta opção não está mais à venda. Escolha outra.';
 
     private Client $client;
 
@@ -35,8 +39,8 @@ class ContractFormTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $this->client = Client::factory()->create(['name' => 'Ana Paula Martins', 'cpf' => '11122233396']);
-        $this->trip = $this->tripLeavingAt('2026-12-28 08:00', ['name' => 'ChocoFest', 'ticket_price' => 40]);
-        $this->package = Package::factory()->for($this->trip)->create(['name' => 'ChocoFest com hotel', 'price' => 390]);
+        $this->trip = $this->tripLeavingAt('2026-12-28 08:00', ['name' => 'ChocoFest', 'origin' => 'Pelotas', 'destination' => 'Gramado', 'ticket_price' => 40]);
+        $this->package = Package::factory()->for($this->trip)->create(['name' => 'ChocoFest com hotel', 'price' => 390, 'items' => [PackageItem::Lodging, PackageItem::Tickets]]);
     }
 
     public function test_package_is_sold_for_its_price(): void
@@ -108,10 +112,9 @@ class ContractFormTest extends TestCase
 
     public function test_package_of_another_trip_is_rejected(): void
     {
-        $other = Package::factory()->create();
-
-        $this->post('/contracts', $this->validData(['purchase' => "{$this->trip->id}-{$other->id}"]))
-            ->assertSessionHasErrors(['purchase' => self::NOT_FOR_SALE]);
+        foreach ([Package::factory()->create()->id, 0] as $id) {
+            $this->post('/contracts', $this->validData(['purchase' => "{$this->trip->id}-{$id}"]))->assertSessionHasErrors(['purchase' => self::NOT_FOR_SALE]);
+        }
     }
 
     public function test_form_lists_what_is_for_sale_in_each_trip(): void
@@ -120,9 +123,19 @@ class ContractFormTest extends TestCase
         Package::factory()->for($this->trip)->create(['name' => 'ChocoFest básico', 'price' => 95]);
 
         $this->get('/contracts/create')->assertSeeInOrder([
-            'label="Natal Luz - 24/12/2026 (', 'Passagem avulsa - R$ 55,00',
-            'label="ChocoFest - 28/12/2026 (', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
+            'label="Natal Luz - 24/12/2026 08:00, veículo ', 'Passagem avulsa - R$ 55,00',
+            'label="ChocoFest - 28/12/2026 08:00, veículo ', 'Passagem avulsa - R$ 40,00', 'ChocoFest básico - R$ 95,00', 'ChocoFest com hotel - R$ 390,00',
         ], false);
+    }
+
+    public function test_trips_with_the_same_name_and_time_can_be_told_apart(): void
+    {
+        $this->trip->vehicle->update(['prefix' => 202, 'capacity' => 46]);
+        $this->tripLeavingAt('2026-12-28 08:00', ['name' => 'ChocoFest', 'vehicle_id' => Vehicle::factory()->create(['prefix' => 203, 'capacity' => 40])]);
+
+        $this->get('/contracts/create')
+            ->assertSee('label="ChocoFest - 28/12/2026 08:00, veículo 202 (46 lugares livres)"', false)
+            ->assertSee('label="ChocoFest - 28/12/2026 08:00, veículo 203 (40 lugares livres)"', false);
     }
 
     public function test_form_does_not_ask_the_database_again_for_each_trip(): void
@@ -228,27 +241,60 @@ class ContractFormTest extends TestCase
         $this->assertDatabaseEmpty('contracts');
     }
 
-    #[TestWith(['trip', 'R$ 40,00', 'R$ 80,00'])]
-    #[TestWith(['package', 'R$ 390,00', 'R$ 420,00'])]
-    public function test_sale_stops_when_the_price_changed_meanwhile(string $item, string $seen, string $current): void
+    #[TestWith([['ticket_price' => 80], 'Valor: R$ 80,00'])]
+    #[TestWith([['departure_at' => '2026-12-28 09:30'], 'Saída: 28/12/2026 09:30'])]
+    #[TestWith([['arrival_at' => '2026-12-28 16:00'], 'Chegada: 28/12/2026 16:00'])]
+    #[TestWith([['origin' => 'Rio Grande'], 'Rota: Rio Grande para Gramado'])]
+    #[TestWith([['destination' => 'Canela', 'ticket_price' => 55], 'Rota: Pelotas para Canela; Valor: R$ 55,00'])]
+    public function test_sale_stops_when_the_trip_changed_meanwhile(array $changes, string $message): void
     {
-        $purchase = $item === 'trip' ? $this->trip->id : "{$this->trip->id}-{$this->package->id}";
-        $data = $this->validData(['purchase' => $purchase, 'seen_price' => $seen]);
+        $data = $this->validData(['purchase' => $this->trip->id, 'seen' => $this->seen(['Valor' => 'R$ 40,00'])]);
 
-        $this->trip->update(['ticket_price' => 80]);
-        $this->package->update(['price' => 420]);
+        $this->trip->update($changes);
 
-        $this->post('/contracts', $data)
-            ->assertSessionHasErrors(['purchase' => "O valor mudou para {$current} durante a venda. Confira com o cliente e salve de novo."]);
+        $this->post('/contracts', $data)->assertSessionHasErrors(['purchase' => "Mudou durante a venda: {$message}. Confira com o cliente e salve de novo."]);
         $this->assertDatabaseEmpty('contracts');
 
-        $this->post('/contracts', [...$data, 'seen_price' => $current])->assertSessionHasNoErrors();
+        $this->post('/contracts', [...$data, 'seen' => SeatSale::find($this->trip->id)->offer()])->assertSessionHasNoErrors();
     }
 
-    public function test_form_sends_the_price_that_is_on_the_screen(): void
+    public function test_sale_stops_when_the_package_changed_meanwhile(): void
     {
-        $this->get('/contracts/create')->assertSee('name="seen_price"', false)
-            ->assertSee(Js::from([$this->trip->id => 'R$ 40,00', "{$this->trip->id}-{$this->package->id}" => 'R$ 390,00'])->toHtml(), false);
+        $this->package->update(['price' => 420, 'items' => [PackageItem::Lodging]]);
+
+        $this->post('/contracts', $this->validData(['seen' => $this->seen(['Inclui' => 'Hospedagem, Ingressos', 'Valor' => 'R$ 390,00'])]))
+            ->assertSessionHasErrors(['purchase' => 'Mudou durante a venda: Inclui: Hospedagem; Valor: R$ 420,00. Confira com o cliente e salve de novo.']);
+    }
+
+    public function test_change_is_shown_together_with_other_errors(): void
+    {
+        $data = $this->validData(['purchase' => $this->trip->id, 'client_id' => '', 'seen' => $this->seen(['Valor' => 'R$ 40,00'])]);
+
+        $this->post('/contracts', $data)->assertSessionHasErrors('client_id')->assertSessionDoesntHaveErrors('purchase');
+
+        // Sem este aviso, a página voltaria já com o valor novo, e ninguém perceberia.
+        $this->trip->update(['ticket_price' => 80]);
+
+        $this->post('/contracts', $data)->assertSessionHasErrors(['client_id', 'purchase']);
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith([[]])]
+    #[TestWith([['Valor' => ['R$ 40,00']]])]
+    public function test_offer_that_was_not_sent_by_the_screen_is_refused(mixed $seen): void
+    {
+        $this->post('/contracts', $this->validData(['seen' => $seen]))->assertSessionHasErrors('purchase');
+
+        $this->assertDatabaseEmpty('contracts');
+    }
+
+    public function test_form_shows_and_sends_the_offer(): void
+    {
+        $offers = $this->get('/contracts/create')->assertSee(':name="`seen[${label}]`"', false);
+
+        foreach ([$this->trip->id, "{$this->trip->id}-{$this->package->id}"] as $option) {
+            $offers->assertSee(Str::between(Js::from(['offer' => SeatSale::find($option)->offer()])->toHtml(), '{', "}'"), false);
+        }
     }
 
     public function test_contract_of_a_trip_that_already_left_can_still_be_paid(): void
@@ -275,6 +321,17 @@ class ContractFormTest extends TestCase
     private function tripLeavingAt(string $departure, array $attributes = []): Trip
     {
         return Trip::factory()->create(['departure_at' => $departure, 'arrival_at' => now()->parse($departure)->addHours(6), ...$attributes]);
+    }
+
+    /**
+     * O que a tela mostrava da ChocoFest antes de alguém mudar a viagem ou o pacote.
+     *
+     * @param  array<string, string>  $offer
+     * @return array<string, string>
+     */
+    private function seen(array $offer): array
+    {
+        return ['Saída' => '28/12/2026 08:00', 'Chegada' => '28/12/2026 14:00', 'Rota' => 'Pelotas para Gramado', ...$offer];
     }
 
     /**

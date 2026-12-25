@@ -31,7 +31,9 @@ abstract class ListRequest extends FormRequest
      */
     protected function periodFilters(): array
     {
-        return array_fill_keys(['from', 'until'], ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01']);
+        $day = ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'];
+
+        return ['from' => $day, 'until' => [...$day, 'after_or_equal:from']];
     }
 
     /**
@@ -49,7 +51,10 @@ abstract class ListRequest extends FormRequest
      */
     protected function failedValidation(Validator $validator): void
     {
-        $this->session()->flash('error', 'Busca ou filtro inválido. A lista mostra tudo.');
+        // O único erro é a ordem das datas.
+        $isReversedPeriod = $validator->failed() === ['until' => ['AfterOrEqual' => ['from']]];
+
+        $this->session()->flash('error', ($isReversedPeriod ? 'A data "Até" é antes da data "De".' : 'Busca ou filtro inválido.').' A lista mostra tudo.');
 
         parent::failedValidation($validator);
     }

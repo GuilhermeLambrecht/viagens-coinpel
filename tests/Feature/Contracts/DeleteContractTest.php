@@ -45,6 +45,17 @@ class DeleteContractTest extends TestCase
         $this->assertModelExists($this->contract->package);
     }
 
+    #[TestWith([ContractStatus::Paid, 'O contrato de Ana Paula Martins na viagem ChocoFest está pago e não pode ser deletado. Se o cliente desistiu, mude a situação para "Cancelado".'])]
+    #[TestWith([ContractStatus::Canceled, 'O contrato de Ana Paula Martins na viagem ChocoFest foi cancelado e fica guardado como histórico.'])]
+    public function test_only_a_pending_contract_is_deleted(ContractStatus $status, string $message): void
+    {
+        $this->contract->update(['status' => $status]);
+
+        $this->delete("/contracts/{$this->contract->id}?status=paid")->assertRedirect('/contracts?status=paid')->assertSessionHas('error', $message);
+
+        $this->assertModelExists($this->contract);
+    }
+
     #[TestWith(['clients', 'client_id', 'O cliente Ana Paula Martins tem contratos e não pode ser deletado.'])]
     #[TestWith(['trips', 'trip_id', 'A viagem ChocoFest tem contratos e não pode ser deletada.'])]
     #[TestWith(['packages', 'package_id', 'O pacote ChocoFest com hotel tem contratos e não pode ser deletado.'])]

@@ -31,7 +31,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 
 ### O que precisa estar instalado
 
-- **PHP 8.2 ou mais novo**, com a extensão `pdo_pgsql` ativa
+- **PHP 8.2 ou mais novo**, com as extensões `pdo_pgsql` e `curl` ativas
 - **Composer 2**
 - **Node.js** 20.19 ou mais novo da linha 20, ou 22.12 em diante
 - **Docker**, aberto antes de começar
@@ -315,18 +315,19 @@ erDiagram
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa servir para a viagem:** valer até o dia da chegada e ter a categoria do veículo. Com mais de 8 passageiros, o Código de Trânsito exige D ou E ([artigo 143](https://www.ctbdigital.com.br/artigo/art143)), que só podem ser tiradas a partir dos 21 anos ([artigo 145](https://www.ctbdigital.com.br/artigo/art145)). Até 8, só a de moto não serve.
 - **Enquanto a viagem não chega, a CNH que ela exige fica protegida.** O motorista não pode perder, rebaixar nem encurtar essa CNH, e o veículo não passa de 8 lugares se quem vai dirigir não tem D ou E.
-- **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares.
+- **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares. O sino mostra as que já chegaram e falta concluir. Depois da chegada, uma viagem concluída ou cancelada não volta para "Em andamento".
 - **Uma viagem dura no máximo 90 dias, e não pode ser marcada em andamento com a chegada no passado.** São limites contra data digitada errada: um ano a mais na chegada deixaria o veículo e o motorista ocupados até lá. A duração aparece embaixo da data de chegada.
-- **Mudar a rota ou o horário de uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram. Mudar é permitido, porque remarcar acontece, mas alguém precisa avisar os clientes.
+- **Remarcar, cancelar ou reabrir uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram. Tudo isso é permitido, porque imprevistos acontecem, mas alguém precisa avisar os clientes. Mudar a rota pede a mesma confirmação.
 - **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e dura só o tempo de salvar.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
-- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se ele mudar durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
+- **Só um contrato pendente pode ser deletado,** porque pode ser um engano. O pago registra um dinheiro que entrou, e o cancelado conta uma venda que foi desfeita.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **A venda começa de onde a pessoa estiver.** O menu "..." de uma viagem ou de um cliente abre a venda com ele já escolhido. O cliente é achado enquanto se digita o nome ou o CPF, e quem não tem cadastro é cadastrado junto com a compra. Se a venda for recusada, o cliente novo também não é salvo.
 - **Duplicar uma viagem ou criar a volta só preenche o cadastro.** Nada é salvo até enviar o formulário, com todas as regras de sempre. As datas ficam em branco, para ninguém salvar a antiga sem querer. Os pacotes não são copiados.
-- **A lista de viagens começa pelas que ainda não chegaram,** da mais próxima para a mais distante. As outras vêm depois, da mais nova para a mais antiga. O design não define uma ordem. A API continua listando da mais nova para a mais antiga.
+- **Viagens, pacotes e contratos começam pelas viagens que ainda não chegaram,** da mais próxima para a mais distante. As outras vêm depois, da mais nova para a mais antiga. O design não define uma ordem. A API continua listando da mais nova para a mais antiga.
 - **A busca procura palavra por palavra,** sem diferenciar maiúsculas nem acentos. "ana martins" acha Ana Paula Martins, e "maria chocofest" acha o contrato da Maria nessa viagem. Com um filtro ligado, o botão **Filtrar** mostra uma bolinha, e a lista oferece **Limpar busca e filtros**.
 - **O que foi digitado não se perde sem aviso.** Fechar a gaveta com Esc ou clicando fora pergunta antes, se algo mudou. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
@@ -334,7 +335,7 @@ erDiagram
 - **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
 - **O navegador não guarda as páginas do sistema.** Depois de sair, o botão "voltar" abre o login, e não a última lista, que pode ter CPFs.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
-- **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
+- **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Do que foi deletado, guarda também o que havia no registro. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
 - **O log só pode ser lido e não copia dados pessoais.** Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
 - **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado.
 - **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
@@ -353,13 +354,13 @@ A `main` é a produção e a `homolog` é a homologação. Cada funcionalidade t
 php artisan test
 ```
 
-Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Para conferir o estilo do código, `php vendor/bin/pint --test`.
+Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Os que enviam foto também precisam da extensão `gd`. Para conferir o estilo do código, `php vendor/bin/pint --test`.
 
 ## Problemas comuns
 
 | O que aparece | Como resolver |
 | ------------- | ------------- |
-| `could not find driver` | Ativar a extensão `pdo_pgsql` no `php.ini` |
+| `requires PHP extension` ou `could not find driver` | Ativar no `php.ini` a extensão que falta, `pdo_pgsql` ou `curl` |
 | A porta 5432 já está em uso | Trocar `DB_PORT` no `.env`, por exemplo para `5433`, e rodar `docker compose up -d --wait` de novo |
 | A porta 8000 já está em uso | `php artisan serve --port=8001` |
 | `npm` bloqueado no PowerShell | Usar `npm.cmd` no lugar de `npm` |

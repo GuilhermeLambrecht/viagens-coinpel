@@ -22,6 +22,8 @@ class TripListTest extends TestCase
     {
         parent::setUp();
 
+        // A ordem da lista depende do dia de hoje.
+        $this->travelTo('2026-12-23 10:00');
         $this->actingAs(User::factory()->create());
     }
 
@@ -39,8 +41,6 @@ class TripListTest extends TestCase
 
     public function test_next_trips_come_first_and_then_the_most_recent_ones(): void
     {
-        $this->travelTo('2026-12-23 10:00');
-
         $this->tripFrom('2026-01-10 08:00', '2026-01-10 14:00', 'Antiga');
         $this->tripFrom('2027-05-10 08:00', '2027-05-10 14:00', 'Distante');
         $this->tripFrom('2026-12-22 08:00', '2026-12-22 14:00', 'Ontem');
@@ -70,7 +70,20 @@ class TripListTest extends TestCase
         }
     }
 
+    public function test_period_that_ends_before_it_starts_is_explained(): void
+    {
+        // O navegador já avisa antes de enviar, mesmo com o painel fechado.
+        $this->get('/trips')->assertSee(':min="from"', false)->assertSee('@invalid.capture="open || ', false);
+
+        $this->get('/trips?from=2026-12-29&until=2026-12-28')->assertRedirect('/trips')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+
+        $this->get('/activities?from=2026-12-29&until=2026-12-28')->assertRedirect('/activities')
+            ->assertSessionHas('error', 'A data "Até" é antes da data "De". A lista mostra tudo.');
+    }
+
     #[TestWith(['from=28/12/2026'])]
+    #[TestWith(['from=28/12/2026&until=2026-12-28'])]
     #[TestWith(['until=0026-12-28'])]
     #[TestWith(['until[]=2026-12-28'])]
     public function test_invalid_period_shows_the_whole_list_with_a_warning(string $filter): void
@@ -110,12 +123,12 @@ class TripListTest extends TestCase
 
     public function test_list_does_not_run_one_query_per_trip(): void
     {
-        Trip::factory()->count(5)->create();
+        Trip::factory()->count(8)->create();
 
         DB::enableQueryLog();
         $this->get('/trips')->assertOk();
 
-        $this->assertLessThanOrEqual(6, count(DB::getQueryLog()));
+        $this->assertLessThanOrEqual(7, count(DB::getQueryLog()));
     }
 
     public function test_empty_list_shows_a_message(): void
