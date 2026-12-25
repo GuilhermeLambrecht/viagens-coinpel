@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ContractStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -106,6 +109,21 @@ class OutdatedFormTest extends TestCase
         $user->update(['password' => 'outra-senha-1']);
 
         $this->from($page)->put("/users/{$user->id}", ['version' => $version, 'name' => 'Maria', 'email' => $user->email])->assertSessionHas('error', self::OUTDATED);
+    }
+
+    public function test_payment_received_by_someone_else_counts_as_a_change_in_the_contract(): void
+    {
+        $contract = Contract::factory()->create(['price' => 100]);
+        Payment::factory()->for($contract)->create();
+        $page = "/contracts/{$contract->id}/edit";
+        $version = $this->versionOn($page);
+
+        // Ainda falta uma parcela, então a situação continua a mesma.
+        $this->travel(1)->minutes();
+        $contract->payments->first()->receive(PaymentMethod::Pix, User::factory()->create());
+
+        $this->from($page)->put("/contracts/{$contract->id}", ['version' => $version, 'status' => 'canceled'])->assertSessionHas('error', self::OUTDATED);
+        $this->assertSame(ContractStatus::Pending, $contract->refresh()->status);
     }
 
     public function test_new_record_has_no_version(): void

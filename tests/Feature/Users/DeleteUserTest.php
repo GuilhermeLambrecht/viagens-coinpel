@@ -3,6 +3,7 @@
 namespace Tests\Feature\Users;
 
 use App\Enums\ContractStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Contract;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,15 +65,24 @@ class DeleteUserTest extends TestCase
 
         $this->delete("/users/{$this->user->id}?search=maria")
             ->assertRedirect('/users?search=maria')
-            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas registradas e não pode ser deletado. Para tirar o acesso, use "Bloquear usuário".');
+            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas ou pagamentos registrados e não pode ser deletado. Para tirar o acesso, use "Bloquear usuário".');
 
         $this->post("/users/{$this->user->id}/block")->assertSessionHas('success');
 
         $this->delete("/users/{$this->user->id}")
-            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas registradas e não pode ser deletado. O acesso já está bloqueado.');
+            ->assertSessionHas('error', 'O usuário Maria Reis tem vendas ou pagamentos registrados e não pode ser deletado. O acesso já está bloqueado.');
 
         $this->assertModelExists($this->user);
         $this->assertTrue($contract->refresh()->seller->is($this->user));
+    }
+
+    public function test_user_who_received_a_payment_is_only_blocked(): void
+    {
+        $payment = Contract::factory()->create()->payments()->sole();
+        $payment->receive(PaymentMethod::Pix, $this->user);
+
+        $this->delete("/users/{$this->user->id}")->assertSessionHas('error', 'O usuário Maria Reis tem vendas ou pagamentos registrados e não pode ser deletado. Para tirar o acesso, use "Bloquear usuário".');
+        $this->assertModelExists($this->user);
     }
 
     public function test_user_can_be_deleted_after_their_only_sale(): void
