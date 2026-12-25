@@ -23,8 +23,8 @@
         action="{{ $trip->exists ? route('trips.update', ['trip' => $trip] + $query) : route('trips.store') }}"
         class="flex flex-col lg:min-h-[calc(100vh-79px)]"
         x-data="tripForm({
-            vehicle: {{ Js::from((string) old('vehicle_id', $trip->vehicle_id)) }},
-            driver: {{ Js::from((string) old('driver_id', $trip->driver_id)) }},
+            vehicle: {{ Js::from(request()->oldText('vehicle_id', $trip->vehicle_id)) }},
+            driver: {{ Js::from(request()->oldText('driver_id', $trip->driver_id)) }},
             capacities: {{ Js::from($vehicles->pluck('capacity', 'id')) }},
             registrations: {{ Js::from($drivers->pluck('registration_number', 'id')) }},
             licenses: {{ Js::from($drivers->mapWithKeys(fn ($driver) => [$driver->id => $driver->licenseSummary()])) }},

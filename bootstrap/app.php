@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\RestoreExpiredForm;
+use App\Http\Middleware\RemoveInvalidCharacters;
 use App\Http\Middleware\SaveOneAtATime;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(RemoveInvalidCharacters::class);
+
         // A espera vem antes de o Laravel buscar o registro do endereço, para ele não chegar desatualizado.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SaveOneAtATime::class);
     })

@@ -26,7 +26,7 @@
         @include('contracts.purchase')
     @endif
 
-    <div x-data="{ status: {{ Js::from(old('status', $contract->status->value)) }} }">
+    <div x-data="{ status: {{ Js::from(request()->oldText('status', $contract->status->value)) }} }">
         <x-select name="status" label="Situação" :options="$statuses" :value="$contract->status->value" :placeholder="false" :disabled="$isCanceled" required @change="status = $el.value" />
         @unless ($isCanceled)
             <p x-show="status === 'canceled'" x-cloak aria-live="polite" class="mt-[13px] text-sm leading-4 text-muted">O cancelamento é definitivo e libera o lugar na viagem.</p>

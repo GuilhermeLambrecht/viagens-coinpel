@@ -6,7 +6,7 @@
     $picker = [
         'url' => route('clients.search'),
         'client' => $client?->toOption(),
-        'text' => old('client_search'),
+        'text' => request()->oldText('client_search'),
         'isNew' => (bool) old('new_client'),
     ];
 @endphp

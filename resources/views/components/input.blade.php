@@ -6,7 +6,7 @@
         name="{{ $name }}"
         type="{{ $type }}"
         @if ($size === 'login') placeholder="{{ $label }}" @endif
-        @if ($type !== 'password') value="{{ old($name, $value) }}" @endif
+        @if ($type !== 'password') value="{{ request()->oldText($name, $value) }}" @endif
         @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
         {{ $attributes->class([
             'w-full rounded-field border border-line bg-white outline-primary placeholder:text-placeholder disabled:text-muted aria-invalid:border-danger',

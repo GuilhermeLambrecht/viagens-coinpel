@@ -13,7 +13,7 @@ class ListActivitiesRequest extends ListRequest
     protected function filters(): array
     {
         return [
-            'user' => ['nullable', 'integer', 'digits_between:1,18'],
+            'user' => ['bail', 'nullable', 'integer', 'digits_between:1,18'],
             'action' => ['nullable', Rule::enum(ActivityAction::class)],
             'module' => ['nullable', Rule::enum(ActivityModule::class)],
             ...$this->periodFilters(),

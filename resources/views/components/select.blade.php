@@ -6,6 +6,11 @@
     e uma opção dele que já estava escolhida deixa de estar.
 --}}
 
+@php
+    // Um campo desabilitado não é enviado, então mostra sempre o que está salvo.
+    $selected = $attributes->get('disabled') ? (string) $value : request()->oldText($name, $value);
+@endphp
+
 <x-field :$name :$label :$size>
     <div class="relative">
         <select
@@ -29,11 +34,11 @@
                 @if (is_array($text))
                     <optgroup label="{{ $text['label'] }}" @disabled($text['disabled'] ?? false)>
                         @foreach ($text['options'] as $groupKey => $groupText)
-                            <option value="{{ $groupKey }}" @selected(! ($text['disabled'] ?? false) && (string) old($name, $value) === (string) $groupKey)>{{ $groupText }}</option>
+                            <option value="{{ $groupKey }}" @selected(! ($text['disabled'] ?? false) && $selected === (string) $groupKey)>{{ $groupText }}</option>
                         @endforeach
                     </optgroup>
                 @else
-                    <option value="{{ $key }}" @selected((string) old($name, $value) === (string) $key)>{{ $text }}</option>
+                    <option value="{{ $key }}" @selected($selected === (string) $key)>{{ $text }}</option>
                 @endif
             @endforeach
         </select>

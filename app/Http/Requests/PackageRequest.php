@@ -36,7 +36,7 @@ class PackageRequest extends FormRequest
         return [
             ...$rules,
             'trip_id' => ['bail', 'required', 'integer', $this->tripWillStillHappen(...)],
-            'items' => ['required', 'array'],
+            'items' => ['required', 'list'],
             'items.*' => ['distinct', Rule::enum(PackageItem::class)],
         ];
     }

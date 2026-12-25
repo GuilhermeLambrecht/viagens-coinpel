@@ -42,7 +42,7 @@ class VehicleRequest extends FormRequest
             'type' => ['required', Rule::enum(VehicleType::class)],
             'seat_type' => ['required', Rule::enum(SeatType::class)],
             'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
-            'amenities' => ['array'],
+            'amenities' => ['list'],
             'amenities.*' => ['distinct', Rule::enum(Amenity::class)],
         ];
     }
