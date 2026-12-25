@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -73,6 +74,20 @@ class ContractListTest extends TestCase
 
         $this->get("/contracts?search={$search}")->assertSee('Ágata Souza')->assertDontSee('Bruno Silveira');
         $this->get('/contracts?search=avulsa')->assertSee('Bruno Silveira')->assertDontSee('Ágata Souza');
+    }
+
+    public function test_only_a_search_with_numbers_looks_in_the_cpf(): void
+    {
+        $looksInTheCpf = function (string $search) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get("/contracts?search={$search}")->assertOk();
+
+            return collect(DB::getQueryLog())->contains(fn (array $query) => str_contains($query['query'], 'cpf'));
+        };
+
+        $this->assertFalse($looksInTheCpf('ana martins'));
+        $this->assertTrue($looksInTheCpf('048'));
     }
 
     public function test_list_is_filtered_by_status_and_trip_status(): void

@@ -115,13 +115,20 @@ class Contract extends Model
      */
     protected function searchableColumns(): array
     {
-        $fromClient = fn (string $column) => "(select {$column} from clients where clients.id = contracts.client_id)";
-
         return [
-            $fromClient('name'),
-            ...array_map($fromClient, Client::searchableCpf()),
+            $this->clientColumn('name'),
             '(select trips.name from trips where trips.id = contracts.trip_id)',
             "coalesce((select packages.name from packages where packages.id = contracts.package_id), 'Passagem avulsa')",
         ];
+    }
+
+    protected function searchableNumbers(): array
+    {
+        return array_map($this->clientColumn(...), Client::searchableCpf());
+    }
+
+    private function clientColumn(string $column): string
+    {
+        return "(select {$column} from clients where clients.id = contracts.client_id)";
     }
 }

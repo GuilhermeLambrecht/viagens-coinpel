@@ -77,6 +77,11 @@ class Client extends Model
      */
     protected function searchableColumns(): array
     {
-        return ['name', 'email', ...self::searchableCpf(), ...$this->searchablePhone()];
+        return ['name', 'email'];
+    }
+
+    protected function searchableNumbers(): array
+    {
+        return [...self::searchableCpf(), ...$this->searchablePhone()];
     }
 }

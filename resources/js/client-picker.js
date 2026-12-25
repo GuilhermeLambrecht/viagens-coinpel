@@ -1,3 +1,5 @@
+import fetchJson from './fetch-json';
+
 /**
  * Escolha do cliente na venda: procura pelo nome ou CPF enquanto se digita, ou abre os campos de um cliente novo.
  */
@@ -48,23 +50,18 @@ export default ({ url, client, text, isNew }) => ({
     },
 
     async fetchClients(text) {
-        try {
-            const response = await fetch(`${url}?${new URLSearchParams({ search: text })}`, { headers: { Accept: 'application/json' } });
+        const { status, data } = await fetchJson(`${url}?${new URLSearchParams({ search: text })}`);
 
-            if (response.ok) {
-                const { clients, hasMore } = await response.json();
-
-                return { clients, message: this.resultMessage(clients, hasMore) };
-            }
-
-            if (response.status === 401) {
-                return { clients: [], message: 'Sua sessão terminou. Recarregue a página para entrar de novo.' };
-            }
-        } catch {
-            // Sem conexão, vale a mesma mensagem.
+        if (data) {
+            return { clients: data.clients, message: this.resultMessage(data.clients, data.hasMore) };
         }
 
-        return { clients: [], message: 'Não foi possível buscar os clientes. Tente de novo.' };
+        return {
+            clients: [],
+            message: status === 401
+                ? 'Sua sessão terminou. Recarregue a página para entrar de novo.'
+                : 'Não foi possível buscar os clientes. Tente de novo.',
+        };
     },
 
     // Continua na tela ao sair do campo, para ninguém achar que o nome digitado já basta.

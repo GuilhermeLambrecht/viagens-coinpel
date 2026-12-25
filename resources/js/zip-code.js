@@ -1,3 +1,5 @@
+import fetchJson from './fetch-json';
+
 const NOT_FOUND = 'Este CEP não existe.';
 const UNAVAILABLE = 'Não foi possível buscar o CEP. Digite o endereço.';
 
@@ -6,6 +8,7 @@ const UNAVAILABLE = 'Não foi possível buscar o CEP. Digite o endereço.';
  */
 export default (url) => ({
     zipCode: '',
+    addressOf: '',
     message: '',
     isInvalid: false,
 
@@ -14,6 +17,9 @@ export default (url) => ({
 
         // Mantém o campo marcado quando o erro veio do servidor.
         this.isInvalid = this.serverError() !== null;
+
+        // De qual CEP é o endereço que está na tela.
+        this.addressOf = this.isInvalid ? '' : this.zipCode;
     },
 
     async search(input) {
@@ -27,12 +33,17 @@ export default (url) => ({
         this.message = '';
         this.isInvalid = false;
         this.serverError()?.remove();
+        input.setCustomValidity('');
 
-        if (zipCode.length < 8) {
+        // Digitar de novo o mesmo CEP não troca a rua que a pessoa corrigiu.
+        if (zipCode.length < 8 || zipCode === this.addressOf) {
             return;
         }
 
         this.message = 'Buscando o endereço…';
+
+        // O navegador mostra este aviso no lugar de enviar. Um Enter agora salvaria o CEP novo com o endereço antigo.
+        input.setCustomValidity('Espere a busca do CEP terminar.');
 
         const names = ['street', 'city', 'state'];
         const typed = names.map((name) => this.field(name).value);
@@ -43,12 +54,18 @@ export default (url) => ({
             return;
         }
 
+        input.setCustomValidity('');
         this.message = error ?? '';
         this.isInvalid = error === NOT_FOUND;
 
         if (! address) {
+            // Sem resposta, a pessoa digita o endereço, e ele passa a ser deste CEP.
+            this.addressOf = error === UNAVAILABLE ? zipCode : this.addressOf;
+
             return;
         }
+
+        this.addressOf = zipCode;
 
         names.forEach((name, index) => {
             // O que a pessoa digitou durante a busca fica como está.
@@ -67,17 +84,9 @@ export default (url) => ({
     },
 
     async fetchAddress(zipCode) {
-        try {
-            const response = await fetch(`${url}/${zipCode}`, { headers: { Accept: 'application/json' } });
+        const { status, data } = await fetchJson(`${url}/${zipCode}`);
 
-            if (response.status === 404) {
-                return { error: NOT_FOUND };
-            }
-
-            return response.ok ? { address: await response.json() } : { error: UNAVAILABLE };
-        } catch {
-            return { error: UNAVAILABLE };
-        }
+        return data ? { address: data } : { error: status === 404 ? NOT_FOUND : UNAVAILABLE };
     },
 
     field(name) {
