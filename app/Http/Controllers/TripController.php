@@ -70,7 +70,13 @@ class TripController extends Controller
     {
         $trip->update($request->tripData());
 
-        return redirect()->route('trips.index', $request->query())->with('success', 'Viagem atualizada.');
+        $moved = match ($count = $trip->bringPaymentsForward()) {
+            0 => '',
+            1 => ' 1 pagamento passou a vencer no dia da saída.',
+            default => " {$count} pagamentos passaram a vencer no dia da saída.",
+        };
+
+        return redirect()->route('trips.index', $request->query())->with('success', "Viagem atualizada.{$moved}");
     }
 
     public function destroy(Request $request, Trip $trip): RedirectResponse

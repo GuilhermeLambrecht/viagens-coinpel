@@ -143,8 +143,22 @@ class TripRequest extends FormRequest
         $people = $trip->soldSeats()->count();
 
         if ($people) {
-            $validator->errors()->add('confirmed', $people === 1 ? '1 pessoa já comprou esta viagem.' : "{$people} pessoas já compraram esta viagem.");
+            $validator->errors()->add('confirmed', ($people === 1 ? '1 pessoa já comprou esta viagem.' : "{$people} pessoas já compraram esta viagem.").$this->paymentsNotice($trip));
         }
+    }
+
+    /**
+     * Se a viagem voltar para a data antiga, estes vencimentos não voltam. Por isso o aviso vem antes.
+     */
+    private function paymentsNotice(Trip $trip): string
+    {
+        $count = $this->input('status') === TripStatus::Canceled->value ? 0 : $trip->paymentsDueAfter($this->moment('departure'))->count();
+
+        return match ($count) {
+            0 => '',
+            1 => ' 1 pagamento vai passar a vencer no novo dia da saída.',
+            default => " {$count} pagamentos vão passar a vencer no novo dia da saída.",
+        };
     }
 
     /**
