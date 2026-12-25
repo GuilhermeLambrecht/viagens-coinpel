@@ -106,13 +106,13 @@ class ContractRequest extends FormRequest
     }
 
     /**
-     * Dados de um contrato novo.
+     * Dados de um contrato novo. Quem vendeu é quem está no sistema, e não um campo do formulário.
      *
      * @return array<string, mixed>
      */
     public function contractData(): array
     {
-        return [...$this->safe()->only('status'), ...$this->sale->contractData()];
+        return [...$this->safe()->only('status'), ...$this->sale->contractData(), 'seller_id' => $this->user()->id];
     }
 
     /**

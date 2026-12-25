@@ -133,12 +133,12 @@ class ChangeLogTest extends TestCase
     public function test_what_was_deleted_stays_in_the_log(): void
     {
         $trip = Trip::factory()->for(Vehicle::factory()->state(['prefix' => 202]))->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00']);
-        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for($trip)->create(['price' => 1390]);
+        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for($trip)->for($this->user, 'seller')->create(['price' => 1390]);
 
         $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
 
         $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
-        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
+        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
     }
 
     public function test_other_order_of_the_same_options_is_not_a_change(): void

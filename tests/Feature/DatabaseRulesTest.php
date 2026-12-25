@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Models\Contract;
 use App\Models\Package;
 use App\Models\Trip;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,12 +40,17 @@ class DatabaseRulesTest extends TestCase
     #[TestWith(['clients', Contract::class, 'client_id'])]
     #[TestWith(['trips', Contract::class, 'trip_id'])]
     #[TestWith(['packages', Contract::class, 'package_id'])]
+    #[TestWith(['users', Contract::class, 'seller_id'])]
     #[TestWith(['trips', Package::class, 'trip_id'])]
     #[TestWith(['vehicles', Trip::class, 'vehicle_id'])]
     #[TestWith(['drivers', Trip::class, 'driver_id'])]
     public function test_what_is_in_use_cannot_be_deleted(string $table, string $usedBy, string $column): void
     {
-        $record = $usedBy::factory()->create($column === 'package_id' ? ['package_id' => Package::factory()] : []);
+        $record = $usedBy::factory()->create(match ($column) {
+            'package_id' => ['package_id' => Package::factory()],
+            'seller_id' => ['seller_id' => User::factory()],
+            default => [],
+        });
 
         $this->assertDatabaseRefuses(fn () => DB::table($table)->where('id', $record->{$column})->delete(), QueryException::class);
 

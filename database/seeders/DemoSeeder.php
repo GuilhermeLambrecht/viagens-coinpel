@@ -16,6 +16,7 @@ use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Trip;
+use App\Models\User;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -203,7 +204,7 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Sem pacote, é uma passagem avulsa.
+     * Sem pacote, é uma passagem avulsa. Quem vendeu é o primeiro administrador.
      */
     private function contract(string $clientName, string $tripName, ContractStatus $status, ?string $packageName = null): void
     {
@@ -214,6 +215,7 @@ class DemoSeeder extends Seeder
             'client_id' => Client::where('name', $clientName)->value('id'),
             'trip_id' => $trip->id,
             'package_id' => $package?->id,
+            'seller_id' => User::min('id'),
             'price' => $package->price ?? $trip->ticket_price,
             'status' => $status,
         ]);
