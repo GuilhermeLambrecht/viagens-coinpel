@@ -1,12 +1,12 @@
 @props(['title', 'module', 'record', 'name', 'editable' => true, 'deletable' => true, 'long' => false])
 
 {{--
-    Gaveta que cadastra e edita um registro. Recebe os campos, e salvar ou fechar volta para a mesma busca, filtros e página da lista.
+    Gaveta que cadastra e edita um registro. Recebe os campos, e salvar ou fechar volta para o listUrl().
     "module" é o começo do nome das rotas, como "clients" em "clients.update". Com "long", os botões rolam junto com os campos.
 --}}
 @php
     $query = request()->query();
-    $listUrl = route("{$module}.index", $query);
+    $listUrl = request()->listUrl($module);
     $recordUrl = fn (string $action) => route("{$module}.{$action}", [Str::singular($module) => $record] + $query);
 @endphp
 

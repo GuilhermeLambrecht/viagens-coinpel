@@ -168,6 +168,7 @@ class ChooseClientTest extends TestCase
 
         $this->assertSame('Bruno Costa', $contract->client->name);
         $this->assertSame('52998224725', $contract->client->cpf);
+        $this->assertSame('1987-08-02', $contract->client->birth_date->toDateString());
         $this->assertSame('bruno@example.com', $contract->client->email);
         $this->assertTrue($contract->trip->is($this->trip));
         $this->assertEqualsCanonicalizing(['Cadastrou o cliente Bruno Costa', 'Cadastrou o contrato de Bruno Costa na viagem ChocoFest'], Activity::latest('id')->take(2)->pluck('description')->all());
@@ -175,11 +176,20 @@ class ChooseClientTest extends TestCase
 
     public function test_new_client_follows_the_same_rules_of_the_clients_screen(): void
     {
-        $this->post('/contracts', $this->newClient(['name' => '', 'cpf' => '111.222.333-96', 'phone' => '123', 'city' => '', 'state' => 'XX']))
-            ->assertSessionHasErrors(['name', 'cpf' => 'O campo CPF já está em uso em outro cadastro.', 'phone', 'city', 'state']);
+        $this->post('/contracts', $this->newClient(['name' => '', 'birth_date' => '2026-12-24', 'cpf' => '111.222.333-96', 'phone' => '123', 'city' => '', 'state' => 'XX']))
+            ->assertSessionHasErrors(['name', 'birth_date' => 'Informe uma data de nascimento válida.', 'cpf' => 'O campo CPF já está em uso em outro cadastro.', 'phone', 'city', 'state']);
 
         $this->assertDatabaseCount('clients', 1);
         $this->assertDatabaseEmpty('contracts');
+    }
+
+    public function test_client_without_a_birth_date_can_still_buy(): void
+    {
+        $this->client->update(['birth_date' => null]);
+
+        $this->post('/contracts', ['client_id' => $this->client->id, 'purchase' => $this->trip->id, 'status' => 'paid'])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('contracts', 1);
     }
 
     public function test_new_client_is_not_saved_when_the_sale_is_refused(): void
@@ -293,6 +303,7 @@ class ChooseClientTest extends TestCase
         return [
             'new_client' => '1',
             'name' => 'Bruno Costa',
+            'birth_date' => '1987-08-02',
             'cpf' => '529.982.247-25',
             'phone' => '(53) 984490000',
             'email' => 'Bruno@example.com',

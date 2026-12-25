@@ -9,6 +9,7 @@ use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
 use App\Http\Controllers\PackageController;
+use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::resource('trips', TripController::class)->except('show');
         Route::get('trips/{trip}/duplicate', [TripController::class, 'duplicate'])->name('trips.duplicate');
         Route::get('trips/{trip}/return', [TripController::class, 'createReturn'])->name('trips.return');
+        Route::get('trips/{trip}/passengers', [PassengerController::class, 'index'])->name('trips.passengers');
+        Route::get('trips/{trip}/boarding-list', [PassengerController::class, 'print'])->name('trips.boarding-list');
 
         Route::resource('packages', PackageController::class)->except('show');
 

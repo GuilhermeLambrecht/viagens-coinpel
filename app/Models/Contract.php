@@ -9,6 +9,7 @@ use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\OrdersByTrip;
 use App\Models\Concerns\Searchable;
 use Database\Factories\ContractFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -88,6 +89,16 @@ class Contract extends Model
     public function seller(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Em ordem alfabética, pelo nome do cliente.
+     *
+     * @param  Builder<Contract>  $query
+     */
+    public function scopeOrderByClient(Builder $query): void
+    {
+        $query->orderAlphabetically($this->clientColumn('name'))->orderBy('id');
     }
 
     public function sellerName(): string

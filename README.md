@@ -142,7 +142,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 
 | Requisito | Onde está |
 | --------- | --------- |
-| **RF01** Gerenciar viagens | Menu **Viagens**, com todos os campos do design e o horário de chegada |
+| **RF01** Gerenciar viagens | Menu **Viagens**, com todos os campos do design e o horário de chegada. O menu "..." de cada viagem mostra os passageiros |
 | **RF02** Gerenciar veículos | Menu **Veículos** |
 | **RF03** Gerenciar motoristas | Menu **Motoristas** |
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
@@ -265,6 +265,7 @@ erDiagram
         varchar email "opcional"
         varchar city "cidade"
         char state "estado"
+        date birth_date "nascimento, vazio nos mais antigos"
     }
 
     contracts {
@@ -325,12 +326,15 @@ erDiagram
 - **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e se abre sozinha no fim, mesmo se der erro. Se o servidor falhar no meio, nada fica salvo pela metade.
 - **Quem salva uma página aberta há tempo não desfaz o que outra pessoa mudou.** Se o cadastro mudou depois que a página abriu, nada é salvo, e ela volta com os dados atuais e um aviso.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
-- **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
+- **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. A data de nascimento serve para apontar quem é menor de idade. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só muda a situação, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato guarda quem fez a venda:** é quem estava no sistema na hora, sem campo para preencher e sem troca depois. Aparece ao abrir o contrato e no filtro **Vendido por**. A busca não procura por esse nome, porque a lista não o mostra: "ana" traria as vendas da Ana junto com as compras da cliente Ana. Ao abrir um contrato de antes dessa regra, aparece "Não informado".
 - **Só um contrato pendente pode ser deletado,** porque pode ser um engano. O pago registra um dinheiro que entrou, e o cancelado conta uma venda que foi desfeita.
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
+- **Cada viagem mostra quem vai nela.** Em **Ver passageiros**, no menu "..." da viagem, aparecem os lugares vendidos e livres, quanto já foi pago, quanto falta receber e os dados de cada passageiro. O contrato cancelado não entra. Se a viagem for cancelada, a tela continua mostrando quem precisa ser avisado e quanto já foi pago. Editar o contrato ou o cadastro de um passageiro volta para esta tela. O design não tem esta tela, então ela usa as peças das outras.
+- **A lista de embarque é feita para o papel,** com espaço para marcar quem embarcou. Ela vai na mão do motorista ou do guia, então não mostra valores nem quem está devendo. Não é o documento oficial da ANTT.
+- **Quem ainda não fez 18 anos no dia da saída aparece como "Menor de idade",** para a agência conferir se a pessoa precisa de autorização para viajar. Clientes de antes da data de nascimento aparecem como "Não informado" até a próxima edição, que exige a data. Eles ainda podem comprar.
 - **A venda começa de onde a pessoa estiver.** O menu "..." de uma viagem ou de um cliente abre a venda com ele já escolhido. O cliente é achado enquanto se digita o nome ou o CPF, e quem não tem cadastro é cadastrado junto com a compra. Se a venda for recusada, o cliente novo também não é salvo.
 - **Duplicar uma viagem ou criar a volta só preenche o cadastro.** Nada é salvo até enviar o formulário, com todas as regras de sempre. As datas ficam em branco, para ninguém salvar a antiga sem querer. Os pacotes não são copiados.
 - **Viagens, pacotes e contratos começam pelas viagens que ainda não chegaram,** da mais próxima para a mais distante. As outras vêm depois, da mais nova para a mais antiga. O design não define uma ordem. A API continua listando da mais nova para a mais antiga.

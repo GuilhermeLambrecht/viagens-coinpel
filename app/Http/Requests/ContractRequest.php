@@ -121,6 +121,7 @@ class ContractRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->clientMessages(),
             'client_id.required' => 'Escolha um cliente da lista.',
         ];
     }
