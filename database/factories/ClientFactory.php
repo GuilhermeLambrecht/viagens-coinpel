@@ -18,6 +18,7 @@ class ClientFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'birth_date' => fake()->dateTimeBetween('-80 years', '-20 years')->format('Y-m-d'),
             'cpf' => fake('pt_BR')->unique()->cpf(false),
             'phone' => fake()->numerify('539########'),
             'email' => fake()->safeEmail(),

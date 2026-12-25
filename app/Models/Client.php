@@ -7,6 +7,7 @@ use App\Models\Concerns\HasCpfAndPhone;
 use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\OrdersAlphabetically;
 use App\Models\Concerns\Searchable;
+use Carbon\CarbonInterface;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ class Client extends Model
      */
     protected $fillable = [
         'name',
+        'birth_date',
         'cpf',
         'phone',
         'email',
@@ -34,7 +36,10 @@ class Client extends Model
      */
     protected function casts(): array
     {
-        return ['state' => State::class];
+        return [
+            'birth_date' => 'date:Y-m-d',
+            'state' => State::class,
+        ];
     }
 
     /**
@@ -43,6 +48,19 @@ class Client extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class);
+    }
+
+    /**
+     * Se a pessoa ainda não tem 18 anos neste dia. Sem a data de nascimento, não dá para saber, e a tela mostra que ela falta.
+     */
+    public function isMinorOn(CarbonInterface $date): bool
+    {
+        return $this->birth_date !== null && $this->birth_date->copy()->addYears(18)->toDateString() > $date->toDateString();
+    }
+
+    public function formattedBirthDate(): string
+    {
+        return $this->birth_date?->format('d/m/Y') ?? 'Não informado';
     }
 
     /**
@@ -64,6 +82,7 @@ class Client extends Model
     {
         return [
             'name' => $this->loggedField('Nome', $this->name),
+            'birth_date' => $this->personalField('Data de nascimento'),
             'cpf' => $this->personalField('CPF'),
             'phone' => $this->personalField('Telefone'),
             'email' => $this->personalField('E-mail'),

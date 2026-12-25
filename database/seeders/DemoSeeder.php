@@ -53,12 +53,12 @@ class DemoSeeder extends Seeder
 
     private function createClients(): void
     {
-        $this->client('Ana Paula Martins', '11122233396', '53999990001', 'ana.martins@example.com', 'Pelotas');
-        $this->client('Bruno Silveira', '22233344405', '53999990002', 'bruno@example.com', 'Rio Grande');
-        $this->client('Helena Duarte', '33344455508', '53999990003', 'familia.duarte@example.com', 'Pelotas');
-        $this->client('Marcos Duarte', '44455566619', '53999990004', 'familia.duarte@example.com', 'Pelotas');
-        $this->client('Rosa Teixeira', '55566677720', '5332250005', null, 'Canguçu');
-        $this->client('Thiago Ávila', '66677788830', '48999990006', 'thiago@example.com', 'Florianópolis', State::SC);
+        $this->client('Ana Paula Martins', '1991-03-14', '11122233396', '53999990001', 'ana.martins@example.com', 'Pelotas');
+        $this->client('Bruno Silveira', '1987-08-02', '22233344405', '53999990002', 'bruno@example.com', 'Rio Grande');
+        $this->client('Helena Duarte', '1984-05-27', '33344455508', '53999990003', 'familia.duarte@example.com', 'Pelotas');
+        $this->client('Marcos Duarte', '2013-10-09', '44455566619', '53999990004', 'familia.duarte@example.com', 'Pelotas');
+        $this->client('Rosa Teixeira', '1958-12-01', '55566677720', '5332250005', null, 'Canguçu');
+        $this->client('Thiago Ávila', '1999-06-18', '66677788830', '48999990006', 'thiago@example.com', 'Florianópolis', State::SC);
     }
 
     private function createVehicles(): void
@@ -129,9 +129,9 @@ class DemoSeeder extends Seeder
         $this->contract('Rosa Teixeira', 'Fenadoce', ContractStatus::Paid, 'Fenadoce com ingresso');
     }
 
-    private function client(string $name, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
+    private function client(string $name, string $birthDate, string $cpf, string $phone, ?string $email, string $city, State $state = State::RS): void
     {
-        Client::create(['name' => $name, 'cpf' => $cpf, 'phone' => $phone, 'email' => $email, 'city' => $city, 'state' => $state]);
+        Client::create(['name' => $name, 'birth_date' => $birthDate, 'cpf' => $cpf, 'phone' => $phone, 'email' => $email, 'city' => $city, 'state' => $state]);
     }
 
     /**

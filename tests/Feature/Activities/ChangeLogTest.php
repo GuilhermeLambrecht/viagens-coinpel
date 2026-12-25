@@ -64,12 +64,12 @@ class ChangeLogTest extends TestCase
         $client = Client::factory()->create($this->client());
 
         $this->put("/clients/{$client->id}", $this->client([
-            'name' => 'Ana Paula Martins', 'cpf' => '529.982.247-25', 'phone' => '(53) 984492078', 'email' => 'nova@example.com', 'city' => 'Rio Grande', 'state' => 'SC',
+            'name' => 'Ana Paula Martins', 'birth_date' => '1987-08-02', 'cpf' => '529.982.247-25', 'phone' => '(53) 984492078', 'email' => 'nova@example.com', 'city' => 'Rio Grande', 'state' => 'SC',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame('Editou o cliente Ana Paula Martins', $this->lastActivity()->description);
-        $this->assertSame("Nome: de Ana Martins para Ana Paula Martins\nDados alterados: CPF, Telefone, E-mail, Cidade, Estado", $this->lastActivity()->details);
-        $this->assertNothingLeaked('52998224725', '529.982', '984492078', 'nova@example.com', 'Rio Grande');
+        $this->assertSame("Nome: de Ana Martins para Ana Paula Martins\nDados alterados: Data de nascimento, CPF, Telefone, E-mail, Cidade, Estado", $this->lastActivity()->details);
+        $this->assertNothingLeaked('1987-08-02', '02/08/1987', '1991-03-14', '14/03/1991', '52998224725', '529.982', '984492078', 'nova@example.com', 'Rio Grande');
     }
 
     public function test_trip_shows_the_values_before_and_after(): void
@@ -183,7 +183,7 @@ class ChangeLogTest extends TestCase
         $this->delete("/clients/{$client->id}")->assertSessionHas('success');
 
         $this->assertSame('Nome: Ana Martins', $this->lastActivity()->details);
-        $this->assertNothingLeaked('11122233396', '53999990001', 'ana@example.com', 'Rio Grande');
+        $this->assertNothingLeaked('1991-03-14', '14/03/1991', '11122233396', '53999990001', 'ana@example.com', 'Rio Grande');
     }
 
     public function test_driver_with_a_new_photo_is_recorded_once(): void
@@ -372,7 +372,7 @@ class ChangeLogTest extends TestCase
      */
     private function client(array $data = []): array
     {
-        return ['name' => 'Ana Martins', 'cpf' => '11122233396', 'phone' => '53999990001', 'email' => 'ana@example.com', 'city' => 'Pelotas', 'state' => 'RS', ...$data];
+        return ['name' => 'Ana Martins', 'birth_date' => '1991-03-14', 'cpf' => '11122233396', 'phone' => '53999990001', 'email' => 'ana@example.com', 'city' => 'Pelotas', 'state' => 'RS', ...$data];
     }
 
     /**
