@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Contract;
 use App\Models\Package;
 use App\Models\Trip;
 use Illuminate\Support\Collection;
@@ -52,7 +53,7 @@ class SeatSale
 
     public function name(): string
     {
-        return $this->package->name ?? 'Passagem avulsa';
+        return $this->package->name ?? Contract::SINGLE_TICKET;
     }
 
     public function price(): string

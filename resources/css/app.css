@@ -37,6 +37,21 @@
     --shadow-drawer: -6px 0 23px rgb(0 0 0 / 15%);
 }
 
+/* Caixa de texto ou de seleção. A altura e o espaço de dentro mudam com o tamanho do campo. */
+@utility field {
+    @apply w-full rounded-field border border-line bg-white outline-primary aria-invalid:border-danger;
+}
+
+/* O iPhone aproxima a tela ao tocar em um campo com letra menor do que esta. */
+@layer base {
+    @media (pointer: coarse) {
+        input,
+        select {
+            font-size: 16px;
+        }
+    }
+}
+
 /* Esconde o que o Alpine controla até ele carregar. */
 [x-cloak] {
     display: none !important;

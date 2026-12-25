@@ -5,7 +5,7 @@
     {{ $label }}:
 
     <span class="relative">
-        <select name="{{ $name }}" class="h-[37px] w-full appearance-none rounded-field border border-line bg-white pr-16 pl-[15px] text-ink outline-primary">
+        <select name="{{ $name }}" class="field h-[37px] appearance-none pr-16 pl-[15px] text-ink">
             <option value="">{{ $placeholder }}</option>
             @foreach ($options as $value => $text)
                 <option value="{{ $value }}" @selected(request($name) === (string) $value)>{{ $text }}</option>

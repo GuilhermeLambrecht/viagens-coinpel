@@ -29,7 +29,7 @@
                 required
                 @if (! $client) autofocus @endif
                 @error('client_id') aria-invalid="true" aria-describedby="client_id-error" @enderror
-                class="h-[37px] w-full rounded-field border border-line bg-white px-[15px] outline-primary placeholder:text-placeholder aria-invalid:border-danger"
+                class="field h-[37px] px-[15px] placeholder:text-placeholder"
                 x-ref="search"
                 x-model="text"
                 x-effect="$el.setCustomValidity(text && ! client ? 'Escolha um cliente da lista.' : '')"

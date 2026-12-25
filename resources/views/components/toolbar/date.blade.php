@@ -7,6 +7,6 @@
         type="date"
         name="{{ $name }}"
         value="{{ request($name) }}"
-        {{ $attributes->class('h-[37px] w-full rounded-field border border-line bg-white px-[15px] text-ink outline-primary') }}
+        {{ $attributes->class('field h-[37px] px-[15px] text-ink') }}
     >
 </label>

@@ -50,7 +50,7 @@ class ContractController extends Controller
 
     public function store(ContractRequest $request): RedirectResponse
     {
-        $request->client()->contracts()->create($request->contractData());
+        $request->saveClient()->contracts()->create($request->contractData());
 
         return redirect()->route('contracts.index')->with('success', $request->hasNewClient() ? 'Cliente e contrato cadastrados.' : 'Contrato cadastrado.');
     }

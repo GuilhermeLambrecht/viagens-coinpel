@@ -18,13 +18,11 @@
             name="{{ $name }}"
             @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
             {{ $attributes->class([
-                'w-full appearance-none rounded-field border bg-white outline-primary disabled:text-muted',
+                'field appearance-none disabled:text-muted',
                 'pr-8' => $compact,
                 'pr-16' => ! $compact,
                 'h-[37px] pl-[15px]' => $size === 'sm',
                 'h-[45px] pl-[31px]' => $size === 'lg',
-                'border-danger' => $errors->has($name),
-                'border-line' => ! $errors->has($name),
             ]) }}
         >
             @if ($placeholder !== false)

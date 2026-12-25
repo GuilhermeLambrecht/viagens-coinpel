@@ -14,8 +14,8 @@
             @csrf
             @method('PUT')
 
-            <x-input size="modal" name="password" label="Nova senha" type="password" autocomplete="new-password" minlength="8" required autofocus />
-            <x-input size="modal" name="password_confirmation" label="Repetir senha" type="password" autocomplete="new-password" minlength="8" required />
+            <x-new-password-input size="modal" name="password" label="Nova senha" required autofocus />
+            <x-new-password-input size="modal" name="password_confirmation" label="Repetir senha" required />
 
             <x-button type="submit" class="mt-2.5" data-busy="Salvando…">Confirmar</x-button>
         </form>
