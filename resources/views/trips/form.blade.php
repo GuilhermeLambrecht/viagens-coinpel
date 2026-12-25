@@ -120,12 +120,16 @@
         </div>
 
         @error('confirmed')
-            <x-dialog id="confirm-change" title="Mudar viagem já vendida" x-init="$el.showModal()">
-                {{ $message }} Se salvar, avise cada cliente sobre a mudança.
+            @php
+                $isCanceling = old('status') === App\Enums\TripStatus::Canceled->value;
+            @endphp
+
+            <x-dialog id="confirm-change" :title="$isCanceling ? 'Cancelar viagem já vendida' : 'Mudar viagem já vendida'" x-init="$el.showModal()">
+                {{ $message }} {{ $isCanceling ? 'Avise cada cliente. Os contratos não são cancelados junto.' : 'Se salvar, avise cada cliente sobre a mudança.' }}
 
                 <x-slot:actions>
-                    <x-button variant="outline" @click="$el.closest('dialog').close()" autofocus>Cancelar</x-button>
-                    <x-button type="submit" name="confirmed" value="1" data-busy="Salvando…">Salvar</x-button>
+                    <x-button variant="outline" @click="$el.closest('dialog').close()" autofocus>{{ $isCanceling ? 'Voltar' : 'Cancelar' }}</x-button>
+                    <x-button type="submit" name="confirmed" value="1" data-busy="Salvando…">{{ $isCanceling ? 'Cancelar viagem' : 'Salvar' }}</x-button>
                 </x-slot:actions>
             </x-dialog>
         @enderror

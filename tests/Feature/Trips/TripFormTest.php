@@ -148,13 +148,14 @@ class TripFormTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
-    #[TestWith(['2027-03-30', '15:00'])]
-    #[TestWith(['2027-03-30', '14:59'])]
-    #[TestWith(['2027-03-29', '23:00'])]
-    public function test_arrival_must_be_after_the_departure(string $date, string $time): void
+    #[TestWith(['2027-03-30', '15:00', 'arrival_time'])]
+    #[TestWith(['2027-03-30', '14:59', 'arrival_time'])]
+    #[TestWith(['2027-03-29', '23:00', 'arrival_date'])]
+    public function test_arrival_must_be_after_the_departure(string $date, string $time, string $wrongField): void
     {
         $this->post('/trips', $this->validData(['arrival_date' => $date, 'arrival_time' => $time]))
-            ->assertSessionHasErrors(['arrival_time' => 'A chegada deve ser depois da saída.']);
+            ->assertSessionHasErrors([$wrongField => 'A chegada deve ser depois da saída.'])
+            ->assertSessionDoesntHaveErrors($wrongField === 'arrival_date' ? 'arrival_time' : 'arrival_date');
     }
 
     public function test_trip_lasts_at_most_90_days(): void
@@ -193,6 +194,32 @@ class TripFormTest extends TestCase
 
         $this->put("/trips/{$trip->id}", $this->validData(['departure_date' => '2026-12-20', 'departure_time' => '08:00', 'arrival_date' => '2026-12-20', 'arrival_time' => '16:00']))
             ->assertSessionHasNoErrors();
+    }
+
+    #[TestWith([TripStatus::Completed])]
+    #[TestWith([TripStatus::Canceled])]
+    public function test_old_trip_does_not_go_back_to_in_progress(TripStatus $status): void
+    {
+        $trip = Trip::factory()->create(['status' => $status, 'departure_at' => '2026-12-20 08:00', 'arrival_at' => '2026-12-20 14:00']);
+        $data = $this->validData(['departure_date' => '2026-12-20', 'departure_time' => '08:00', 'arrival_date' => '2026-12-20', 'arrival_time' => '14:00']);
+
+        $this->put("/trips/{$trip->id}", $data)
+            ->assertSessionHasErrors(['status' => 'A data desta viagem já passou, e ela não volta para "Em andamento".'])
+            ->assertSessionDoesntHaveErrors('arrival_date');
+
+        $this->assertSame($status, $trip->refresh()->status);
+
+        // Remarcada para depois de hoje, ela pode acontecer.
+        $this->put("/trips/{$trip->id}", $this->validData())->assertSessionHasNoErrors();
+    }
+
+    public function test_wrong_year_when_reopening_is_shown_in_the_date(): void
+    {
+        $trip = Trip::factory()->create(['status' => TripStatus::Canceled, 'departure_at' => '2026-12-28 08:00', 'arrival_at' => '2026-12-28 14:00']);
+
+        $this->put("/trips/{$trip->id}", $this->validData(['departure_date' => '2025-12-28', 'arrival_date' => '2025-12-29']))
+            ->assertSessionHasErrors(['arrival_date' => 'Com esta data, a viagem já teria chegado. Confira o ano ou mude o status para "Concluída".'])
+            ->assertSessionDoesntHaveErrors('status');
     }
 
     public function test_trip_is_completed_only_after_the_departure(): void

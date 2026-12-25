@@ -11,7 +11,7 @@
         <h2 id="{{ $id }}-title" class="leading-[19px] font-medium">{{ $title }}</h2>
         <p class="mt-2 leading-[19px] break-words text-muted">{{ $slot }}</p>
 
-        <div class="mt-[30px] grid grid-cols-2 gap-[15px]">
+        <div class="mt-[30px] grid grid-cols-[1fr_1fr] gap-[15px]">
             {{ $actions }}
         </div>
     </div>
