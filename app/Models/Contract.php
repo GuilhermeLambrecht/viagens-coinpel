@@ -21,6 +21,9 @@ class Contract extends Model
     /** @use HasFactory<ContractFactory> */
     use FormatsPrice, HasFactory, LogsActivity, OrdersAlphabetically, OrdersByTrip, Searchable;
 
+    /** Como aparece a compra sem pacote. */
+    public const SINGLE_TICKET = 'Passagem avulsa';
+
     /**
      * @var list<string>
      */
@@ -78,7 +81,7 @@ class Contract extends Model
 
     public function purchaseName(): string
     {
-        return $this->package->name ?? 'Passagem avulsa';
+        return $this->package->name ?? self::SINGLE_TICKET;
     }
 
     /**
@@ -115,13 +118,20 @@ class Contract extends Model
      */
     protected function searchableColumns(): array
     {
-        $fromClient = fn (string $column) => "(select {$column} from clients where clients.id = contracts.client_id)";
-
         return [
-            $fromClient('name'),
-            ...array_map($fromClient, Client::searchableCpf()),
+            $this->clientColumn('name'),
             '(select trips.name from trips where trips.id = contracts.trip_id)',
-            "coalesce((select packages.name from packages where packages.id = contracts.package_id), 'Passagem avulsa')",
+            "coalesce((select packages.name from packages where packages.id = contracts.package_id), '".self::SINGLE_TICKET."')",
         ];
+    }
+
+    protected function searchableNumbers(): array
+    {
+        return array_map($this->clientColumn(...), Client::searchableCpf());
+    }
+
+    private function clientColumn(string $column): string
+    {
+        return "(select {$column} from clients where clients.id = contracts.client_id)";
     }
 }

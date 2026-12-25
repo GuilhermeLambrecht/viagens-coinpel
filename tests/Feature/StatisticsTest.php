@@ -49,6 +49,23 @@ class StatisticsTest extends TestCase
         ]);
     }
 
+    public function test_percentages_always_add_up_to_100(): void
+    {
+        $this->trip('2026-03-10 08:00', TripStatus::Completed);
+        $this->trip('2026-12-28 08:00');
+        $this->trip('2026-12-29 08:00', TripStatus::Canceled);
+        $this->assertSame(100, $this->get('/statistics')->viewData('percentages')->sum());
+
+        // 3 de 7, 2 de 7 e 2 de 7: 42,9%, 28,6% e 28,6%.
+        $this->trip('2026-04-10 08:00', TripStatus::Completed);
+        $this->trip('2026-05-10 08:00', TripStatus::Completed);
+        $this->trip('2026-12-30 08:00');
+        $this->trip('2026-12-31 08:00', TripStatus::Canceled);
+
+        $this->get('/statistics')->assertSeeTextInOrder(['Concluídas', '3', '43%', 'Em andamento', '2', 'Canceladas', '2'])
+            ->assertViewHas('percentages', fn ($percentages) => $percentages->sum() === 100 && $percentages->min() === 28);
+    }
+
     public function test_months_count_the_departures_without_the_canceled_trips(): void
     {
         $this->trip('2026-01-01 00:00');
@@ -105,14 +122,14 @@ class StatisticsTest extends TestCase
 
     public function test_rankings_show_five_and_break_ties_by_prefix_and_name(): void
     {
-        foreach ([[7, 'Fábio'], [3, 'Bruno'], [5, 'Daniel'], [4, 'Caio'], [6, 'Eduardo'], [2, 'Alice']] as [$prefix, $name]) {
+        foreach ([[7, 'Fábio'], [3, 'bruno'], [5, 'Daniel'], [4, 'Caio'], [6, 'Eduardo'], [2, 'Álvaro']] as [$prefix, $name]) {
             $this->trip('2026-05-10 08:00', vehicle: Vehicle::factory()->create(['prefix' => $prefix]), driver: Driver::factory()->create(['name' => $name]));
         }
 
         $response = $this->get('/statistics');
 
         $this->assertSame([2, 3, 4, 5, 6], $response->viewData('vehicles')->pluck('prefix')->all());
-        $this->assertSame(['Alice', 'Bruno', 'Caio', 'Daniel', 'Eduardo'], $response->viewData('drivers')->pluck('name')->all());
+        $this->assertSame(['Álvaro', 'bruno', 'Caio', 'Daniel', 'Eduardo'], $response->viewData('drivers')->pluck('name')->all());
     }
 
     public function test_year_filter_changes_the_whole_page(): void
@@ -133,10 +150,12 @@ class StatisticsTest extends TestCase
     {
         $this->trip('2024-05-10 08:00');
         $this->trip('2024-06-10 08:00', TripStatus::Canceled);
+        $this->trip('2026-05-10 08:00');
         $this->trip('2027-05-10 08:00');
 
         $this->get('/statistics')
             ->assertViewHas('years', [2027, 2026, 2024])
+            ->assertSeeInOrder(['<option value="2027"', '<option value="2026"', '<option value="2024"'], false)
             ->assertSee('<option value="2026" selected>2026</option>', false);
     }
 

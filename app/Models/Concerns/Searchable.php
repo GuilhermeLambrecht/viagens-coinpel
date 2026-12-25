@@ -14,6 +14,16 @@ trait Searchable
     abstract protected function searchableColumns(): array;
 
     /**
+     * As que só têm números e pontuação, como o CPF. Procurar um nome nelas seria só mais demora.
+     *
+     * @return list<string>
+     */
+    protected function searchableNumbers(): array
+    {
+        return [];
+    }
+
+    /**
      * Busca por parte do texto, sem diferenciar maiúsculas nem acentos. Cada palavra pode estar em um lugar:
      * "ana martins" acha "Ana Paula Martins", e "maria chocofest" acha o contrato da Maria na ChocoFest.
      *
@@ -23,8 +33,11 @@ trait Searchable
     public function scopeSearch(Builder $query, string $text, ?array $columns = null): void
     {
         foreach (explode(' ', $text) as $word) {
-            $query->where(function (Builder $query) use ($word, $columns) {
-                foreach ($columns ?? $this->searchableColumns() as $column) {
+            // Em "98449 - 2078", o hífen é uma palavra sozinha.
+            $numbers = preg_match('/\d|^\PL+$/u', $word) ? $this->searchableNumbers() : [];
+
+            $query->where(function (Builder $query) use ($word, $columns, $numbers) {
+                foreach ($columns ?? [...$this->searchableColumns(), ...$numbers] as $column) {
                     $query->orWhereRaw("unaccent({$column}) ILIKE unaccent(?)", ['%'.$this->escapeWildcards($word).'%']);
                 }
             });

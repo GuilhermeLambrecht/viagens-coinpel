@@ -149,6 +149,50 @@ class ZipCodeTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_zip_code_the_search_did_not_find_is_not_asked_again_when_saving(): void
+    {
+        Http::fake(['*' => Http::response(['erro' => 'true'])]);
+
+        $this->getJson('/zip-codes/99999999')->assertNotFound();
+        $this->getJson('/zip-codes/99999999')->assertNotFound();
+        $this->post('/drivers', $this->driverData(['zip_code' => '99999999']))->assertSessionHasErrors('zip_code');
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_saving_does_not_wait_again_for_a_service_that_just_failed(): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+
+        // Outro CEP que falhou não vale para este.
+        $this->getJson('/zip-codes/96015190')->assertServiceUnavailable();
+        $this->post('/drivers', $this->driverData(['zip_code' => '96015190']))->assertSessionHasNoErrors();
+        Http::assertSentCount(1);
+
+        $this->post('/drivers', $this->driverData(['zip_code' => '96160000']))->assertSessionHasNoErrors();
+        Http::assertSentCount(2);
+    }
+
+    public function test_zip_code_found_to_be_unknown_after_a_failure_is_refused(): void
+    {
+        Http::fakeSequence()->pushStatus(500)->push(['erro' => 'true']);
+
+        $this->getJson('/zip-codes/99999999')->assertServiceUnavailable();
+        $this->getJson('/zip-codes/99999999')->assertNotFound();
+
+        $this->post('/drivers', $this->driverData(['zip_code' => '99999999']))->assertSessionHasErrors('zip_code');
+    }
+
+    public function test_service_is_asked_again_when_saving_half_an_hour_after_it_failed(): void
+    {
+        Http::fakeSequence()->pushStatus(500)->push(['erro' => 'true']);
+
+        $this->getJson('/zip-codes/99999999')->assertServiceUnavailable();
+        $this->travel(31)->minutes();
+
+        $this->post('/drivers', $this->driverData(['zip_code' => '99999999']))->assertSessionHasErrors('zip_code');
+    }
+
     public function test_only_a_changed_zip_code_is_checked_when_editing(): void
     {
         Http::fake(['*' => Http::response(['erro' => 'true'])]);

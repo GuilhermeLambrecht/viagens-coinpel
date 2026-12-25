@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 class DemoSeederTest extends TestCase
@@ -66,7 +67,7 @@ class DemoSeederTest extends TestCase
         }
 
         foreach (Package::all() as $package) {
-            $this->put("/packages/{$package->id}", $package->toArray())->assertSessionHasNoErrors();
+            $this->put("/packages/{$package->id}", Arr::except($package->toArray(), $package->contracts()->exists() ? ['trip_id', 'items'] : []))->assertSessionHasNoErrors();
         }
 
         foreach (Contract::all() as $contract) {

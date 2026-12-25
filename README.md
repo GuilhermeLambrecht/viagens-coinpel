@@ -58,6 +58,8 @@ O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veí
 php artisan db:seed --class=DemoSeeder
 ```
 
+As datas são calculadas a partir do dia em que ele roda. Em janeiro, boa parte das viagens fica no ano anterior, e para ver essas nas **Estatísticas** é só trocar o ano no filtro.
+
 Ele só funciona enquanto não houver nenhum cliente, veículo, motorista ou viagem.
 
 ### Abrir o sistema
@@ -134,7 +136,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | 403 | Usuário bloqueado ou com a senha provisória |
 | 404 e 405 | Endereço que não existe, ou que não aceita o método usado |
 | 422 | E-mail ou senha errados, ou campo vazio |
-| 429 | Muitas tentativas erradas em 1 minuto: 5 com o mesmo e-mail ou 20 do mesmo IP |
+| 429 | Muitas tentativas erradas em 1 minuto no mesmo IP: 5 com o mesmo e-mail ou 20 no total |
 
 ## Requisitos do teste
 
@@ -165,7 +167,7 @@ app/
 ├── Enums/              Status, regra, tipo de veículo e outras listas fixas
 ├── Http/
 │   ├── Controllers/    Um por módulo. Os da API ficam em Api/
-│   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez e formulário que venceu
+│   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez, formulário vencido ou desatualizado e texto inválido
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato e log de atividade
@@ -318,7 +320,8 @@ erDiagram
 - **Uma viagem só pode ser concluída depois da saída.** Assim, nenhuma viagem que ainda tem passageiros para embarcar escapa do limite de lugares. O sino mostra as que já chegaram e falta concluir. Depois da chegada, uma viagem concluída ou cancelada não volta para "Em andamento".
 - **Uma viagem dura no máximo 90 dias, e não pode ser marcada em andamento com a chegada no passado.** São limites contra data digitada errada: um ano a mais na chegada deixaria o veículo e o motorista ocupados até lá. A duração aparece embaixo da data de chegada.
 - **Remarcar, cancelar ou reabrir uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram. Tudo isso é permitido, porque imprevistos acontecem, mas alguém precisa avisar os clientes. Mudar a rota pede a mesma confirmação.
-- **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e dura só o tempo de salvar.
+- **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e se abre sozinha no fim, mesmo se der erro. Se o servidor falhar no meio, nada fica salvo pela metade.
+- **Quem salva uma página aberta há tempo não desfaz o que outra pessoa mudou.** Se o cadastro mudou depois que a página abriu, nada é salvo, e ela volta com os dados atuais e um aviso.
 - **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
@@ -329,16 +332,16 @@ erDiagram
 - **Duplicar uma viagem ou criar a volta só preenche o cadastro.** Nada é salvo até enviar o formulário, com todas as regras de sempre. As datas ficam em branco, para ninguém salvar a antiga sem querer. Os pacotes não são copiados.
 - **Viagens, pacotes e contratos começam pelas viagens que ainda não chegaram,** da mais próxima para a mais distante. As outras vêm depois, da mais nova para a mais antiga. O design não define uma ordem. A API continua listando da mais nova para a mais antiga.
 - **A busca procura palavra por palavra,** sem diferenciar maiúsculas nem acentos. "ana martins" acha Ana Paula Martins, e "maria chocofest" acha o contrato da Maria nessa viagem. Com um filtro ligado, o botão **Filtrar** mostra uma bolinha, e a lista oferece **Limpar busca e filtros**.
-- **O que foi digitado não se perde sem aviso.** Fechar a gaveta com Esc ou clicando fora pergunta antes, se algo mudou. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
+- **O que foi digitado não se perde sem aviso.** Se algo mudou, o sistema pergunta antes de fechar a gaveta com Esc ou clicando fora, de abrir outro link, de voltar e de recarregar. No iPhone, voltar e recarregar não permitem a pergunta. Só **Cancelar** e o **X** saem direto. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
-- **Senhas erradas têm limite:** cinco por minuto com o mesmo e-mail e vinte do mesmo IP, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
+- **Senhas erradas têm limite:** por minuto, em um mesmo IP, cinco com o mesmo e-mail e vinte no total, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
 - **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
 - **O navegador não guarda as páginas do sistema.** Depois de sair, o botão "voltar" abre o login, e não a última lista, que pode ter CPFs.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
 - **O log de atividade mostra quem fez o quê, e quando.** Ele registra o que é cadastrado, editado e deletado, os bloqueios, as entradas, as saídas e as tentativas de login recusadas. Do que foi deletado, guarda também o que havia no registro. Fica no menu do nome, em **Atividades**, com busca e filtros por pessoa, ação, módulo e período. O design não tem esta tela, então ela segue a de Usuários.
-- **O log só pode ser lido e não copia dados pessoais.** Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
-- **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado.
-- **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema.
+- **O log só pode ser lido e guarda o mínimo de dados pessoais:** os nomes, para dizer de quem é cada registro, o IP de quem fez e o e-mail digitado em um login recusado. Senha nunca aparece. De CPF, telefone, e-mail e endereço dos cadastros, ele diz só que mudaram. A mudança e o registro dela são salvos juntos: se um falhar, o outro também não vale.
+- **O CEP preenche o endereço do motorista.** Rua, cidade e estado vêm do ViaCEP e continuam editáveis. Quem consulta é o servidor, e ele envia só o CEP. Um CEP que não existe é recusado, mas, se o serviço não responder em 3 segundos, o cadastro segue com o endereço digitado, sem esperar de novo ao salvar.
+- **A foto do motorista fica fora da pasta pública,** porque é um dado pessoal. Só abre para quem entrou no sistema, e o navegador guarda uma cópia por até uma hora.
 - **A API exige um token,** porque o resto do sistema é fechado. Do motorista, ela mostra só o nome.
 - **Versão de celular:** o design só tem telas de computador, então a adaptação foi feita a partir dele.
 

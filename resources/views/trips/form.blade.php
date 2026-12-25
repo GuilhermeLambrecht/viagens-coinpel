@@ -23,8 +23,8 @@
         action="{{ $trip->exists ? route('trips.update', ['trip' => $trip] + $query) : route('trips.store') }}"
         class="flex flex-col lg:min-h-[calc(100vh-79px)]"
         x-data="tripForm({
-            vehicle: {{ Js::from((string) old('vehicle_id', $trip->vehicle_id)) }},
-            driver: {{ Js::from((string) old('driver_id', $trip->driver_id)) }},
+            vehicle: {{ Js::from(request()->oldText('vehicle_id', $trip->vehicle_id)) }},
+            driver: {{ Js::from(request()->oldText('driver_id', $trip->driver_id)) }},
             capacities: {{ Js::from($vehicles->pluck('capacity', 'id')) }},
             registrations: {{ Js::from($drivers->pluck('registration_number', 'id')) }},
             licenses: {{ Js::from($drivers->mapWithKeys(fn ($driver) => [$driver->id => $driver->licenseSummary()])) }},
@@ -35,6 +35,7 @@
         @csrf
         @if ($trip->exists)
             @method('PUT')
+            <x-record-version :record="$trip" />
         @endif
 
         <h1 class="flex min-h-[67px] flex-wrap items-center justify-center gap-x-7 bg-line/20 px-4 py-2 text-2xl lg:mt-[19px] lg:text-[32px]">
@@ -116,8 +117,10 @@
 
         <div class="mt-auto flex flex-col gap-[15px] px-4 pt-10 pb-5 sm:flex-row sm:gap-5 lg:px-[30px]">
             <x-button type="submit" class="sm:w-[330px]" data-busy="Salvando…">{{ $trip->exists ? 'Salvar alterações' : 'Finalizar cadastro' }}</x-button>
-            <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]">Cancelar</x-button>
+            <x-button variant="outline" :href="$listUrl" class="sm:w-[330px]" data-discard>Cancelar</x-button>
         </div>
+
+        <x-unsaved-changes />
 
         @error('confirmed')
             @php

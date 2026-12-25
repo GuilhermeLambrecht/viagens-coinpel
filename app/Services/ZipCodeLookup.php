@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\Http;
  */
 class ZipCodeLookup
 {
+    /** Dá tempo de preencher o resto do cadastro. */
+    private const FAILURE_MINUTES = 30;
+
     /**
-     * Devolve null quando o CEP não existe.
-     * O endereço encontrado fica guardado por um dia, então salvar logo depois da busca não consulta de novo.
+     * Devolve null quando o CEP não existe. A resposta fica guardada por um dia.
      *
      * @return array{street: string, city: string, state: string}|null
      *
@@ -22,7 +24,41 @@ class ZipCodeLookup
      */
     public function find(string $zipCode): ?array
     {
-        return Cache::remember("zip-code:{$zipCode}", now()->addDay(), fn () => $this->fetch($zipCode));
+        try {
+            // O cache não guarda null, então um CEP que não existe fica como false.
+            $address = Cache::remember("zip-code:{$zipCode}", now()->addDay(), fn () => $this->fetch($zipCode) ?? false);
+        } catch (HttpClientException $exception) {
+            Cache::put($this->failureKey($zipCode), true, now()->addMinutes(self::FAILURE_MINUTES));
+
+            throw $exception;
+        }
+
+        Cache::forget($this->failureKey($zipCode));
+
+        return $address ?: null;
+    }
+
+    /**
+     * Para conferir ao salvar. Se o ViaCEP não responde, vale o endereço digitado.
+     *
+     * Só uma pessoa salva por vez, então as outras esperariam junto. Por isso, depois de a busca da tela falhar, ele não é consultado de novo.
+     */
+    public function doesNotExist(string $zipCode): bool
+    {
+        if (Cache::has($this->failureKey($zipCode))) {
+            return false;
+        }
+
+        try {
+            return $this->find($zipCode) === null;
+        } catch (HttpClientException) {
+            return false;
+        }
+    }
+
+    private function failureKey(string $zipCode): string
+    {
+        return "zip-code-failure:{$zipCode}";
     }
 
     /**

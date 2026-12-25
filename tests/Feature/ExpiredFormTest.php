@@ -98,7 +98,7 @@ class ExpiredFormTest extends TestCase
 
         $page = "/users/{$this->user->id}/edit";
 
-        $this->sendExpired('put', "/users/{$this->user->id}", ['name' => 'Maria', 'password' => 'segredo-1', 'current_password' => 'segredo-2'], from: $page);
+        $this->sendExpired('put', "/users/{$this->user->id}", ['name' => 'Maria', 'password' => 'segredo-1', 'current_password' => 'segredo-2', 'password_confirmation' => 'segredo-3'], from: $page);
 
         $this->assertStringNotContainsString('segredo', json_encode(session()->all()));
         $this->get($page)->assertSee('value="Maria"', false)->assertSee('Se tinha digitado uma senha, digite de novo.');
@@ -121,6 +121,15 @@ class ExpiredFormTest extends TestCase
         $this->get('/login')
             ->assertSee('A página ficou muito tempo parada. Entre de novo.')
             ->assertSee('value="maria@example.com"', false);
+    }
+
+    public function test_page_left_open_still_logs_out_on_the_first_click(): void
+    {
+        $this->actingAs($this->user);
+
+        $this->sendExpired('post', '/logout', [], from: '/trips')->assertRedirect('/login');
+
+        $this->assertGuest();
     }
 
     public function test_form_sent_from_another_site_is_refused(): void

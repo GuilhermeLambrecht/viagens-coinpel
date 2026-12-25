@@ -13,8 +13,8 @@
         <section class="mb-1.5">
             <h3 class="leading-[19px] font-medium">Foto de perfil</h3>
 
-            {{-- A foto é enviada assim que é escolhida, então não há o que perder ao fechar a gaveta. --}}
-            <form method="POST" action="{{ route('drivers.photo.update', ['driver' => $driver] + $query) }}" enctype="multipart/form-data" class="mt-3 flex justify-center" @input.stop>
+            {{-- A foto é enviada assim que é escolhida. --}}
+            <form method="POST" action="{{ route('drivers.photo.update', ['driver' => $driver] + $query) }}" enctype="multipart/form-data" class="mt-3 flex justify-center">
                 @csrf
                 @method('PUT')
 

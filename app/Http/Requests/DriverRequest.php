@@ -14,7 +14,6 @@ use App\Services\LicenseRules;
 use App\Services\ZipCodeLookup;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -29,6 +28,7 @@ class DriverRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->removePunctuation('cpf', 'zip_code', 'phone');
+        $this->removeCountryCode('phone');
         $this->lowercaseEmail();
         $this->shortenLicenseYear();
     }
@@ -88,17 +88,7 @@ class DriverRequest extends FormRequest
      */
     private function zipCodeExists(string $attribute, string $value, Closure $fail): void
     {
-        if ($value === $this->route('driver')?->zip_code) {
-            return;
-        }
-
-        try {
-            $address = (new ZipCodeLookup)->find($value);
-        } catch (HttpClientException) {
-            return;
-        }
-
-        if ($address === null) {
+        if ($value !== $this->route('driver')?->zip_code && (new ZipCodeLookup)->doesNotExist($value)) {
             $fail('Este CEP não existe.');
         }
     }

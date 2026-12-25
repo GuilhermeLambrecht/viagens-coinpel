@@ -5,12 +5,9 @@
 <x-drawer.form title="Usuário" module="users" :record="$user" :name="$user->name" :deletable="auth()->user()->can('delete', $user)">
     <x-input name="name" label="Nome completo" :value="$user->name" maxlength="255" autocomplete="off" required autofocus />
     <x-input name="email" label="E-mail" type="email" :value="$user->email" maxlength="255" autocomplete="off" required />
-    <x-input
+    <x-new-password-input
         name="password"
         :label="$isOwnAccount ? 'Nova senha' : 'Senha provisória'"
-        type="password"
-        minlength="8"
-        autocomplete="new-password"
         :placeholder="$user->exists ? 'Em branco, mantém a senha atual' : null"
         :required="! $user->exists"
     />

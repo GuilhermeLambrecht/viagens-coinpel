@@ -31,7 +31,13 @@ class FirstAccessTest extends TestCase
     {
         $user = $this->newUser();
 
-        $this->actingAs($user)->put('/first-access', $this->passwords('nova-senha-1'))->assertRedirect('/trips');
+        $this->actingAs($user)->get('/first-access');
+        $session = session()->getId();
+        $this->withCookie(config('session.cookie'), $session);
+
+        $this->put('/first-access', $this->passwords('nova-senha-1'))->assertRedirect('/trips');
+        $this->assertNotSame($session, session()->getId());
+        $this->withCookie(config('session.cookie'), session()->getId());
 
         $user->refresh();
         $this->assertFalse($user->must_change_password);

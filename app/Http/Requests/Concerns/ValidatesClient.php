@@ -18,6 +18,7 @@ trait ValidatesClient
     protected function prepareForValidation(): void
     {
         $this->removePunctuation('cpf', 'phone');
+        $this->removeCountryCode('phone');
         $this->lowercaseEmail();
     }
 

@@ -81,10 +81,17 @@ trait LogsActivity
         $personal = [];
 
         foreach (array_intersect_key($after, $this->getChanges()) as $column => $field) {
+            $value = $field['value'];
+
+            // Dois motoristas podem ter o mesmo nome.
+            if (str_ends_with($column, '_id') && $value === $before[$column]['value']) {
+                $value = 'outro com o mesmo nome';
+            }
+
             if ($field['isPersonal']) {
                 $personal[] = $field['label'];
-            } elseif ($field['value'] !== $before[$column]['value']) {
-                $lines[] = "{$field['label']}: de ".$this->activityValue($before[$column]['value']).' para '.$this->activityValue($field['value']);
+            } elseif ($value !== $before[$column]['value']) {
+                $lines[] = "{$field['label']}: de ".$this->activityValue($before[$column]['value']).' para '.$this->activityValue($value);
             }
         }
 

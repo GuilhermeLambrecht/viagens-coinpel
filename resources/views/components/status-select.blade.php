@@ -1,17 +1,19 @@
 @props(['name', 'label', 'options', 'value'])
 
 {{-- Seletor colorido de status. Cada opção informa o texto e a classe de cor: ['label' => ..., 'color' => 'bg-warning']. --}}
-<div class="relative inline-block h-[35px] w-[177px]" x-data="{ value: @js(old($name, $value)), colors: @js(collect($options)->map->color) }">
+@php($selected = request()->oldText($name, $value))
+
+<div class="relative inline-block h-[35px] w-[177px]" x-data="{ value: @js($selected), colors: @js(collect($options)->map->color) }">
     <select
         name="{{ $name }}"
         aria-label="{{ $label }}"
         @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
         x-model="value"
         :class="colors[value]"
-        {{ $attributes->class('size-full appearance-none rounded-field pr-12 pl-[15px] text-[15px] text-white outline-primary') }}
+        {{ $attributes->class('size-full appearance-none rounded-field pr-12 pl-[15px] text-[15px] text-white pointer-coarse:text-base outline-primary') }}
     >
         @foreach ($options as $key => $option)
-            <option value="{{ $key }}" class="bg-white text-ink" @selected(old($name, $value) === $key)>{{ $option['label'] }}</option>
+            <option value="{{ $key }}" class="bg-white text-ink" @selected($selected === $key)>{{ $option['label'] }}</option>
         @endforeach
     </select>
 

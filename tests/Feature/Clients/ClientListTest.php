@@ -51,6 +51,8 @@ class ClientListTest extends TestCase
     #[TestWith(['984492078'])]
     #[TestWith(['(53) 984492078'])]
     #[TestWith(['98449-2078'])]
+    #[TestWith(['( 53 ) 98449 - 2078'])]
+    #[TestWith(['048.247.100 - 06'])]
     public function test_search_finds_by_name_email_cpf_or_phone(string $search): void
     {
         Client::factory()->create(['name' => 'João Silva Pereira', 'email' => 'joao.s@example.com', 'cpf' => '04824710006', 'phone' => '53984492078']);

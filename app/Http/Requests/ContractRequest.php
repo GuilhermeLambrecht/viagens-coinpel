@@ -96,9 +96,9 @@ class ContractRequest extends FormRequest
     }
 
     /**
-     * Quem vai viajar. Se a venda não for salva, o cliente novo também não é.
+     * Quem vai viajar, cadastrado agora se for um cliente novo. Se a venda não for salva, ele também não é.
      */
-    public function client(): Client
+    public function saveClient(): Client
     {
         return $this->hasNewClient()
             ? Client::create($this->safe()->only(array_keys($this->clientRules())))
