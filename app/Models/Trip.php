@@ -104,6 +104,14 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<TripCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(TripCost::class);
+    }
+
+    /**
      * Quem vai viajar, em ordem alfabética, com o que cada pessoa comprou.
      *
      * @return Collection<int, Contract>

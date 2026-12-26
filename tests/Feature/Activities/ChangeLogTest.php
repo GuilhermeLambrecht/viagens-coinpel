@@ -15,6 +15,7 @@ use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\DemoSeeder;
@@ -288,6 +289,7 @@ class ChangeLogTest extends TestCase
     #[TestWith([Package::class])]
     #[TestWith([Payment::class, [], ['contract_id', 'amount']])]
     #[TestWith([Trip::class])]
+    #[TestWith([TripCost::class])]
     #[TestWith([User::class, [], ['must_change_password']])]
     #[TestWith([Vehicle::class])]
     public function test_no_field_is_forgotten_by_the_log(string $model, array $extra = [], array $ignored = []): void
@@ -321,7 +323,7 @@ class ChangeLogTest extends TestCase
             ])->assertSessionHasNoErrors();
         }
 
-        foreach (['clients' => Client::all(), 'vehicles' => Vehicle::all(), 'packages' => Package::all(), 'contracts' => Contract::all()] as $module => $records) {
+        foreach (['clients' => Client::all(), 'vehicles' => Vehicle::all(), 'packages' => Package::all(), 'contracts' => Contract::all(), 'costs' => TripCost::all()] as $module => $records) {
             foreach ($records as $record) {
                 // O formulário de um pacote já vendido não envia a viagem nem os itens.
                 $this->put("/{$module}/{$record->id}", $module === 'packages' ? $record->only('name', 'price') : $record->toArray())->assertSessionHasNoErrors();
