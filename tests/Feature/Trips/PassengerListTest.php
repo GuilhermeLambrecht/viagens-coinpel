@@ -131,8 +131,8 @@ class PassengerListTest extends TestCase
             ->assertDontSee('boarding-list')
             ->getContent();
 
-        // Não há mais lugar à venda nem o que cobrar, mas o que já foi pago precisa ser devolvido.
-        $this->assertSame(['Lugares vendidos' => '1', 'Já pago' => 'R$ 0,00'], $this->cards($page));
+        // Não há mais lugar à venda nem o que cobrar.
+        $this->assertSame(['Já pago' => 'R$ 0,00', 'Multas' => 'R$ 0,00', 'Já devolvido' => 'R$ 0,00', 'Falta devolver' => 'R$ 0,00'], $this->cards($page));
 
         $this->get("/trips/{$this->trip->id}/boarding-list")->assertSeeInOrder(['ChocoFest', 'Cancelada']);
     }

@@ -110,7 +110,38 @@ class Trip extends Model
      */
     public function passengerContracts(): Collection
     {
-        return $this->soldSeats()->with(['client', 'trip', 'package', 'nextPayment'])->orderByClient()->get();
+        return $this->soldSeats()->with(['client', 'trip', 'package'])->withMoney()->orderByClient()->get();
+    }
+
+    /**
+     * Com quem a agência precisa falar depois de cancelar a viagem: quem ia viajar e quem já tinha pago e desistido.
+     *
+     * @return Collection<int, Contract>
+     */
+    public function contractsToSettle(): Collection
+    {
+        return $this->contracts()
+            ->where(fn (Builder $query) => $query->whereNot('status', ContractStatus::Canceled)->orWhereHas('payments', fn (Builder $query) => $query->received()))
+            ->with(['client', 'trip', 'package'])
+            ->withMoney()
+            ->orderByClient()
+            ->get();
+    }
+
+    /**
+     * As contas de uma viagem cancelada. O que foi pago, menos as multas e o que já voltou para os clientes, é o que falta devolver.
+     *
+     * @param  Collection<int, Contract>  $contracts  Os do contractsToSettle().
+     * @return array<string, string>
+     */
+    public function settlement(Collection $contracts): array
+    {
+        return array_map($this->formatPrice(...), [
+            'Já pago' => $contracts->sum(fn (Contract $contract) => (float) $contract->receivedAmount()),
+            'Multas' => $contracts->sum('cancellation_fee'),
+            'Já devolvido' => $contracts->sum('refund.amount'),
+            'Falta devolver' => $contracts->sum(fn (Contract $contract) => $contract->isToRefund() ? (float) $contract->refundAmount() : 0),
+        ]);
     }
 
     /**
@@ -121,6 +152,19 @@ class Trip extends Model
     public function payments(): HasManyThrough
     {
         return $this->hasManyThrough(Payment::class, Contract::class)->whereNot('contracts.status', ContractStatus::Canceled);
+    }
+
+    /**
+     * @return HasManyThrough<Refund, Contract, $this>
+     */
+    public function refunds(): HasManyThrough
+    {
+        return $this->hasManyThrough(Refund::class, Contract::class);
+    }
+
+    public function hasRefundsToGive(): bool
+    {
+        return $this->contracts()->toRefund()->exists();
     }
 
     public function formattedReceived(): string

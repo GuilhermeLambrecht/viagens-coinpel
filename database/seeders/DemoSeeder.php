@@ -130,7 +130,7 @@ class DemoSeeder extends Seeder
         $this->contract('Thiago Ávila', 'ChocoFest', 'ChocoFest com ingresso', [[95, -10, $cash]]);
         $this->contract('Helena Duarte', 'Beto Carrero', 'Beto Carrero completo', [[400, -10, $card], [400, -3, $card]], discount: 90);
         $this->contract('Marcos Duarte', 'Beto Carrero', 'Beto Carrero completo', [[200, -10, $pix], [300, 4], [300, 14]], discount: 90);
-        $this->contract('Thiago Ávila', 'Missões', 'Missões com guia', [[420, 21]], isCanceled: true);
+        $this->contract('Thiago Ávila', 'Missões', 'Missões com guia', [[120, -10, $pix], [300, 21]], isCanceled: true, fee: 20);
         $this->contract('Rosa Teixeira', 'Fenadoce', 'Fenadoce com ingresso', [[60, -10, $cash]]);
     }
 
@@ -213,7 +213,7 @@ class DemoSeeder extends Seeder
      *
      * @param  list<array{0: float, 1: int, 2?: PaymentMethod}>  $payments  Valor, dias a partir de hoje e, se já foi recebido, a forma.
      */
-    private function contract(string $clientName, string $tripName, ?string $packageName, array $payments, float $discount = 0, bool $isCanceled = false): void
+    private function contract(string $clientName, string $tripName, ?string $packageName, array $payments, float $discount = 0, bool $isCanceled = false, float $fee = 0): void
     {
         $admin = User::min('id');
         $isPaid = collect($payments)->every(fn (array $payment) => isset($payment[2]));
@@ -225,6 +225,7 @@ class DemoSeeder extends Seeder
             'seller_id' => $admin,
             'price' => array_sum(array_column($payments, 0)),
             'discount' => $discount,
+            'cancellation_fee' => $fee,
             'status' => match (true) {
                 $isCanceled => ContractStatus::Canceled,
                 $isPaid => ContractStatus::Paid,

@@ -3,10 +3,12 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\ContractStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\TripStatus;
 use App\Models\Activity;
 use App\Models\Contract;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +60,7 @@ class SoldTripTest extends TestCase
 
     public function test_canceling_asks_for_a_confirmation(): void
     {
-        $this->sell(3);
+        $this->sell(3, ContractStatus::Pending);
 
         $this->put($this->url(), $this->data(['status' => 'canceled']))->assertSessionHasErrors(['confirmed' => '3 pessoas já compraram esta viagem.']);
         $this->assertSame(TripStatus::InProgress, $this->trip->refresh()->status);
@@ -68,6 +70,64 @@ class SoldTripTest extends TestCase
 
         // Já cancelada, ninguém mais conta com ela.
         $this->put($this->url(), $this->data(['status' => 'canceled', 'destination' => 'Canela']))->assertSessionHasNoErrors();
+    }
+
+    public function test_canceling_tells_how_much_needs_to_be_refunded(): void
+    {
+        Contract::factory()->for($this->trip)->create(['price' => 390.5, 'status' => ContractStatus::Paid]);
+        Contract::factory()->for($this->trip)->create(['price' => 40, 'status' => ContractStatus::Pending]);
+
+        // Quem já tinha desistido também tem dinheiro a receber de volta, mas não vai viajar.
+        $gaveUp = Contract::factory()->for($this->trip)->create(['price' => 100, 'status' => ContractStatus::Paid]);
+        $gaveUp->update(['status' => ContractStatus::Canceled, 'cancellation_fee' => 20]);
+
+        $this->put($this->url(), $this->data(['status' => 'canceled']))
+            ->assertSessionHasErrors(['confirmed' => '2 pessoas já compraram esta viagem. Já foram pagos R$ 390,50, que precisam ser devolvidos.']);
+
+        $this->put($this->url('?page=2'), $this->data(['status' => 'canceled', 'confirmed' => '1']))
+            ->assertRedirect('/trips?page=2')
+            ->assertSessionHas('success', 'Viagem atualizada. Veja quem precisa ser reembolsado em "Ver passageiros".');
+
+        // Uma mudança depois do cancelamento não repete o aviso.
+        $this->put($this->url(), $this->data(['status' => 'canceled', 'name' => 'ChocoFest 2']))->assertSessionHas('success', 'Viagem atualizada.');
+    }
+
+    public function test_reopening_tells_that_who_was_refunded_stays_out(): void
+    {
+        $this->sell(2);
+        $this->trip->update(['status' => TripStatus::Canceled]);
+        Refund::give($this->trip->contracts()->first(), PaymentMethod::Pix, User::factory()->create());
+
+        $this->put($this->url(), $this->data([]))->assertSessionHasErrors(['confirmed' => '1 pessoa já comprou esta viagem. Quem já foi reembolsado continua com o contrato cancelado.']);
+
+        // Com todos reembolsados, a viagem volta vazia, e é quando o aviso mais importa.
+        Refund::give($this->trip->contracts()->whereNot('status', ContractStatus::Canceled)->first(), PaymentMethod::Pix, User::factory()->create());
+        $this->put($this->url(), $this->data([]))->assertSessionHasErrors(['confirmed' => 'Quem já foi reembolsado continua com o contrato cancelado.']);
+        $this->sell(1);
+
+        // Em uma viagem que não estava cancelada, o reembolso é de quem desistiu, e não há o que avisar.
+        $this->trip->update(['status' => TripStatus::InProgress]);
+        $this->put($this->url(), $this->data(['destination' => 'Canela']))->assertSessionHasErrors(['confirmed' => '1 pessoa já comprou esta viagem.']);
+    }
+
+    public function test_reopening_earlier_does_not_count_the_payments_of_canceled_contracts(): void
+    {
+        $departure = $this->trip->departure_at->toDateString();
+
+        foreach ([ContractStatus::Pending, ContractStatus::Canceled] as $status) {
+            $contract = Contract::factory()->for($this->trip)->create(['price' => 100, 'status' => $status]);
+            $contract->payments()->delete();
+            Payment::factory()->for($contract)->create(['amount' => 100, 'due_date' => $departure]);
+        }
+
+        $this->trip->update(['status' => TripStatus::Canceled]);
+        $earlier = $this->trip->departure_at->subDay()->toDateString();
+
+        $this->put($this->url(), $this->data(['departure_date' => $earlier]))
+            ->assertSessionHasErrors(['confirmed' => '1 pessoa já comprou esta viagem. 1 pagamento vai passar a vencer no novo dia da saída.']);
+
+        $this->put($this->url(), $this->data(['departure_date' => $earlier, 'confirmed' => '1']))
+            ->assertSessionHas('success', 'Viagem atualizada. 1 pagamento passou a vencer no dia da saída.');
     }
 
     public function test_canceling_after_the_trip_also_asks(): void

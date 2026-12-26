@@ -43,6 +43,13 @@ class DemoSeederTest extends TestCase
         $this->assertSame(7, $admin->sales()->count());
     }
 
+    public function test_there_is_an_example_for_each_situation_of_the_money(): void
+    {
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame([1, 2], [Contract::late()->count(), Contract::toRefund()->count()]);
+    }
+
     public function test_every_example_is_accepted_by_the_forms(): void
     {
         $this->seed(DemoSeeder::class);

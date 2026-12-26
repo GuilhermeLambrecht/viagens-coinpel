@@ -2,8 +2,6 @@
     // Mantém a busca, os filtros e a página da lista de viagens ao voltar.
     $query = request()->query();
 
-    $isCanceled = $trip->status === App\Enums\TripStatus::Canceled;
-
     // Editar um passageiro abre outra tela, que depois volta para esta.
     $origin = ['passengers_of' => ['trip' => $trip->id] + $query];
 @endphp
@@ -28,14 +26,16 @@
         </p>
 
         <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
-            <x-statistics.card label="Lugares vendidos" :value="$contracts->count()" />
-            @unless ($isCanceled)
+            @if ($isCanceled)
+                @foreach ($trip->settlement($contracts) as $label => $value)
+                    <x-statistics.card :$label :$value long />
+                @endforeach
+            @else
+                <x-statistics.card label="Lugares vendidos" :value="$contracts->count()" />
                 <x-statistics.card label="Lugares livres" :value="$trip->seatsLeft()" />
-            @endunless
-            <x-statistics.card label="Já pago" :value="$trip->formattedReceived()" long />
-            @unless ($isCanceled)
+                <x-statistics.card label="Já pago" :value="$trip->formattedReceived()" long />
                 <x-statistics.card label="Falta receber" :value="$trip->formattedToReceive()" long />
-            @endunless
+            @endif
         </dl>
     </div>
 
@@ -64,6 +64,7 @@
                 <x-table.cell label="Situação"><x-contract-status :$contract /></x-table.cell>
                 <x-table.actions>
                     <x-row-actions.receive :$contract />
+                    <x-row-actions.refund :$contract />
                     <x-row-actions.edit :url="route('contracts.edit', ['contract' => $contract] + $origin)">Editar contrato</x-row-actions.edit>
                     <x-row-actions.edit :url="route('clients.edit', ['client' => $contract->client] + $origin)">Editar cliente</x-row-actions.edit>
                 </x-table.actions>
@@ -76,4 +77,5 @@
     @endif
 
     @include('payments.receive')
+    @include('refunds.give')
 </x-layouts.app>
