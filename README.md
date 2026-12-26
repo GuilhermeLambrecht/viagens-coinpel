@@ -148,7 +148,7 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, como ele paga, quem vendeu e o que é devolvido em um cancelamento, e **Estatísticas** resume as viagens e o lucro de cada ano |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, como ele paga, quem vendeu e o que é devolvido em um cancelamento, com um comprovante para imprimir, e **Estatísticas** resume as viagens e o lucro de cada ano |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -173,7 +173,7 @@ app/
 ├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato, pagamento, reembolso, custo e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Regras da venda, dos pagamentos e da CNH, contas da viagem, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
+└── Services/           Regras da venda, dos pagamentos e da CNH, contas da viagem e do comprovante, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -369,6 +369,7 @@ erDiagram
 - **O cliente paga de uma vez ou em até 12 parcelas,** uma por mês, com desconto e entrada opcionais. A data de cada parcela pode mudar, mas a última vence até o dia da saída, para ninguém viajar devendo. As contas são em centavos, então a soma sempre bate com o contrato: R$ 100,00 em três vezes são 33,34, 33,33 e 33,33.
 - **Ninguém marca um contrato como pago.** Cada pagamento é recebido com a forma (Pix, cartão ou dinheiro), e o sistema guarda o dia e quem recebeu. Quando não falta nenhum, o contrato fica "Pago" sozinho. Um recebimento marcado por engano pode ser desfeito, e o log guarda as duas ações.
 - **Quem passou do vencimento aparece como "Atrasado"** na lista de contratos, que tem um filtro para isso, e nos passageiros da viagem. Se a viagem passar a sair antes, o que venceria depois passa a vencer no dia da saída. O sistema diz quantos pagamentos mudam antes de salvar.
+- **O comprovante mostra ao cliente o que ele comprou, o que já pagou e o que falta.** Abre em **Ver comprovante**, no menu "..." do contrato ou ao editar, e o próprio navegador imprime ou salva em PDF. Tem o CPF, para dizer quem pagou, e não tem os dados da agência, que o sistema não guarda. Depois de um cancelamento, não cobra nada: mostra a multa e o que foi ou será devolvido. Não é documento fiscal. O design não tem esta tela, então ela segue a lista de embarque.
 - **Contrato com pagamento recebido não pode ser deletado,** porque registra um dinheiro que entrou, nem o cancelado, que conta uma venda desfeita. Os outros podem, porque podem ser um engano.
 - **Quem desiste pode pagar uma multa, e o resto é devolvido.** Ao cancelar um contrato com algum pagamento, o sistema pede a multa, que é opcional e vai até o valor já pago, e mostra quanto devolver. A regra da multa é da agência, então ela é digitada, e não calculada. Um erro nela pode ser corrigido até o reembolso.
 - **Se a agência cancela a viagem, quem ia viajar recebe tudo de volta,** sem multa. Quem já tinha desistido continua com a multa combinada, que a agência pode mudar.
