@@ -256,7 +256,7 @@ class Contract extends Model
      */
     public function scopeOrderByClient(Builder $query): void
     {
-        $query->orderAlphabetically($this->clientColumn('name'))->orderBy('id');
+        $query->orderAlphabetically('(select name from clients where clients.id = contracts.client_id)')->orderBy('id');
     }
 
     public function sellerName(): string
@@ -326,20 +326,15 @@ class Contract extends Model
      */
     protected function searchableColumns(): array
     {
+        return ["case when contracts.package_id is null then '".self::SINGLE_TICKET."' end"];
+    }
+
+    protected function searchableRelations(bool $hasNumber): array
+    {
         return [
-            $this->clientColumn('name'),
-            '(select trips.name from trips where trips.id = contracts.trip_id)',
-            "coalesce((select packages.name from packages where packages.id = contracts.package_id), '".self::SINGLE_TICKET."')",
+            'client' => ['name', ...$hasNumber ? Client::searchableCpf() : []],
+            'trip' => ['name'],
+            'package' => ['name'],
         ];
-    }
-
-    protected function searchableNumbers(): array
-    {
-        return array_map($this->clientColumn(...), Client::searchableCpf());
-    }
-
-    private function clientColumn(string $column): string
-    {
-        return "(select {$column} from clients where clients.id = contracts.client_id)";
     }
 }

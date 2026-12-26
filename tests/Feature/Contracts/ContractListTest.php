@@ -76,18 +76,45 @@ class ContractListTest extends TestCase
         $this->get('/contracts?search=avulsa')->assertSee('Bruno Silveira')->assertDontSee('Ágata Souza');
     }
 
-    public function test_only_a_search_with_numbers_looks_in_the_cpf(): void
+    #[TestWith(['contracts'])]
+    #[TestWith(['clients'])]
+    #[TestWith(['drivers'])]
+    public function test_only_a_search_with_numbers_looks_in_the_cpf(string $list): void
     {
-        $looksInTheCpf = function (string $search) {
+        $looksInTheCpf = function (string $search) use ($list) {
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $this->get("/contracts?search={$search}")->assertOk();
+            $this->get("/{$list}?search={$search}")->assertOk();
 
             return collect(DB::getQueryLog())->contains(fn (array $query) => str_contains($query['query'], 'cpf'));
         };
 
         $this->assertFalse($looksInTheCpf('ana martins'));
         $this->assertTrue($looksInTheCpf('048'));
+    }
+
+    public function test_words_of_a_search_can_be_in_different_places(): void
+    {
+        $trip = $this->trip('ChocoFest');
+        $this->contract('Maria Souza', $trip);
+        $this->contract('Maria Reis', $this->trip('Missões'));
+        $this->contract('Bruno Silveira', $trip);
+        Client::where('name', 'Maria Souza')->update(['cpf' => '04824710006']);
+
+        foreach (['maria chocofest', 'chocofest maria', 'maria 048', '048.247 avulsa maria'] as $search) {
+            $this->get("/contracts?search={$search}")->assertSee('Maria Souza')->assertDontSee('Maria Reis')->assertDontSee('Bruno Silveira');
+        }
+
+        $this->get('/contracts?search=bruno 048')->assertSee('Nenhum contrato encontrado.');
+    }
+
+    public function test_search_keeps_the_filters_on(): void
+    {
+        $trip = $this->trip('ChocoFest');
+        $this->contract('Maria Souza', $trip, ['status' => ContractStatus::Paid]);
+        $this->contract('Maria Reis', $trip);
+
+        $this->get('/contracts?search=maria&status=paid')->assertSee('Maria Souza')->assertDontSee('Maria Reis');
     }
 
     public function test_list_is_filtered_by_status_and_trip_status(): void
