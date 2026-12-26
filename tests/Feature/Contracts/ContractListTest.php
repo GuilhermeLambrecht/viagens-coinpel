@@ -99,7 +99,11 @@ class ContractListTest extends TestCase
         $this->contract('Maria Souza', $trip);
         $this->contract('Maria Reis', $this->trip('Missões'));
         $this->contract('Bruno Silveira', $trip);
-        Client::where('name', 'Maria Souza')->update(['cpf' => '04824710006']);
+
+        // O CPF sorteado dos outros clientes também poderia ter "048".
+        foreach (['Maria Souza' => '04824710006', 'Maria Reis' => '52998224725', 'Bruno Silveira' => '11122233396'] as $name => $cpf) {
+            Client::where('name', $name)->update(['cpf' => $cpf]);
+        }
 
         foreach (['maria chocofest', 'chocofest maria', 'maria 048', '048.247 avulsa maria'] as $search) {
             $this->get("/contracts?search={$search}")->assertSee('Maria Souza')->assertDontSee('Maria Reis')->assertDontSee('Bruno Silveira');
