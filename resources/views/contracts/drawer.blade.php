@@ -23,6 +23,7 @@
             <x-details.item label="Data da venda">{{ $contract->created_at->format('d/m/Y') }}</x-details.item>
             <x-details.item label="Vendido por">{{ $contract->sellerName() }}</x-details.item>
         </dl>
+        <a href="{{ route('contracts.statement', ['contract' => $contract] + request()->query()) }}" class="-mt-[15px] mb-2.5 self-start text-sm leading-4 text-primary hover:underline">Ver comprovante</a>
 
         @include('payments.list')
         @include('refunds.summary')

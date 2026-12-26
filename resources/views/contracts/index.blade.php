@@ -44,6 +44,7 @@
                 <x-table.actions>
                     <x-row-actions.receive :$contract />
                     <x-row-actions.refund :$contract />
+                    <x-row-actions.statement :url="route('contracts.statement', ['contract' => $contract] + $query)" />
                     <x-row-actions.edit :url="route('contracts.edit', ['contract' => $contract] + $query)">Editar contrato</x-row-actions.edit>
                     <x-row-actions.delete :url="route('contracts.destroy', ['contract' => $contract] + $query)" :name="$contract->description()">Deletar contrato</x-row-actions.delete>
                 </x-table.actions>

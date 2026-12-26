@@ -7,6 +7,7 @@ use App\Http\Controllers\CancellationFeeController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientSearchController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\ContractStatementController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
 use App\Http\Controllers\PackageController;
@@ -69,6 +70,7 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::resource('clients', ClientController::class)->except('show');
 
         Route::resource('contracts', ContractController::class)->except('show');
+        Route::get('contracts/{contract}/statement', ContractStatementController::class)->name('contracts.statement');
         Route::get('trips/{trip}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-trip');
         Route::get('clients/{client}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-client');
 
