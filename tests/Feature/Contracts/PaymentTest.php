@@ -130,7 +130,7 @@ class PaymentTest extends TestCase
         $this->assertSame([true, false], $contract->payments()->get()->map->isReceived()->all());
 
         // O que foi recebido continua na tela, sem nada para fazer.
-        $this->get("/contracts/{$contract->id}/edit")->assertSee('Recebido em 23/12/2026, Pix, por Maria Reis')->assertDontSee('R$ 290,00')->assertDontSee(self::OPEN_WINDOW, false);
+        $this->get("/contracts/{$contract->id}/edit")->assertSee('Recebido em 23/12/2026, Pix, por Maria Reis')->assertDontSee('R$ 290,00')->assertDontSee($this->opens('undo-receipt'), false);
     }
 
     public function test_canceled_trip_has_nothing_more_to_receive(): void
@@ -141,7 +141,7 @@ class PaymentTest extends TestCase
         $this->trip->update(['status' => TripStatus::Canceled]);
 
         $this->post("/payments/{$pending->id}/receipt", ['payment_method' => 'pix'])->assertSessionHas('error', Payment::NOT_COLLECTABLE);
-        $this->get('/contracts')->assertDontSee(self::OPEN_WINDOW, false);
+        $this->get('/contracts')->assertDontSee($this->opens('receive-payment'), false);
         $this->get("/contracts/{$contract->id}/edit")
             ->assertSeeInOrder(['A viagem foi cancelada, então nada mais é recebido.', 'Recebido em 23/12/2026', 'Não recebido'])
             ->assertSee($this->opens('undo-receipt'), false)
@@ -245,8 +245,8 @@ class PaymentTest extends TestCase
 
         // A lista completa marca o mesmo contrato, e só ele.
         $this->assertSame(['Vencido Ontem'], Contract::with(['client', 'trip', 'nextPayment'])->get()->filter->isLate()->pluck('client.name')->all());
-        $this->assertSame(1, substr_count($this->get('/contracts')->getContent(), 'text-ink">Atrasado</span>'));
-        $this->assertSame(1, substr_count($this->get("/trips/{$this->trip->id}/passengers")->getContent(), 'text-ink">Atrasado</span>'));
+        $this->assertSame(1, substr_count($this->get('/contracts')->getContent(), '>Atrasado</span>'));
+        $this->assertSame(1, substr_count($this->get("/trips/{$this->trip->id}/passengers")->getContent(), '>Atrasado</span>'));
 
         $this->travelTo('2026-12-24 00:00');
         $this->get('/contracts?status=late')->assertSee('2 contratos encontrados.')->assertSee('Vence Hoje');

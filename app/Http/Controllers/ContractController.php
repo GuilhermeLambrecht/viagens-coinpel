@@ -59,14 +59,16 @@ class ContractController extends Controller
 
     public function edit(ListContractsRequest $request, Contract $contract): View
     {
-        return $this->list($request, $contract->load('payments.receiver'));
+        return $this->list($request, $contract->load(['payments.receiver', 'refund.refunder']));
     }
 
     public function update(UpdateContractRequest $request, Contract $contract): RedirectResponse
     {
-        $contract->update($request->validated());
+        $contract->update($request->contractData());
 
-        return redirect($request->listUrl('contracts'))->with('success', 'Contrato atualizado.');
+        $notice = $contract->isToRefund() ? " Falta devolver {$contract->formattedRefund()} ao cliente." : '';
+
+        return redirect($request->listUrl('contracts'))->with('success', "Contrato atualizado.{$notice}");
     }
 
     /**
@@ -109,9 +111,14 @@ class ContractController extends Controller
     private function list(ListContractsRequest $request, ?Contract $drawerContract = null): View
     {
         $query = Contract::query()
-            ->with(['client', 'trip', 'package', 'nextPayment'])
+            ->with(['client', 'trip', 'package'])
+            ->withMoney()
             ->when($request->validated('search'), fn ($query, $search) => $query->search($search))
-            ->when($request->validated('status'), fn ($query, $status) => $status === ContractStatus::LATE_FILTER ? $query->late() : $query->where('status', $status))
+            ->when($request->validated('status'), fn ($query, $status) => match ($status) {
+                ContractStatus::LATE_FILTER => $query->late(),
+                ContractStatus::TO_REFUND_FILTER => $query->toRefund(),
+                default => $query->where('status', $status),
+            })
             ->when($request->validated('trip_status'), fn ($query, $status) => $query->whereRelation('trip', 'status', $status))
             ->when($request->validated('seller'), fn ($query, $seller) => $query->where('seller_id', $seller))
             ->nextTripsFirst()
