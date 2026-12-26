@@ -7,6 +7,7 @@ use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\DemoSeeder;
@@ -20,6 +21,7 @@ class DemoSeederTest extends TestCase
 
     public function test_it_fills_every_list_and_the_bell(): void
     {
+        User::factory()->create();
         $this->seed(DemoSeeder::class);
 
         $this->assertDatabaseCount('clients', 6);
@@ -27,11 +29,22 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseCount('drivers', 5);
         $this->assertDatabaseCount('trips', 19);
         $this->assertDatabaseCount('packages', 5);
-        $this->assertDatabaseCount('contracts', 7);
+        $this->assertDatabaseCount('contracts', 13);
+        $this->assertDatabaseCount('trip_costs', 9);
 
         $this->actingAs(User::factory()->create())->get('/trips')
             ->assertOk()
             ->assertSeeInOrder(['Saem nas próximas 24 horas', 'Prova FURG', 'Pelotas para Rio Grande']);
+    }
+
+    public function test_it_works_before_the_first_user(): void
+    {
+        $this->artisan('db:seed', ['--class' => DemoSeeder::class])
+            ->expectsOutputToContain('Os custos ficaram de fora, porque ainda não há nenhum usuário.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('contracts', 13);
+        $this->assertDatabaseEmpty('trip_costs');
     }
 
     public function test_the_first_administrator_sold_the_examples(): void
@@ -40,7 +53,7 @@ class DemoSeederTest extends TestCase
 
         $this->seed(DemoSeeder::class);
 
-        $this->assertSame(7, $admin->sales()->count());
+        $this->assertSame([13, 9], [$admin->sales()->count(), $admin->costs()->count()]);
     }
 
     public function test_there_is_an_example_for_each_situation_of_the_money(): void
@@ -52,8 +65,8 @@ class DemoSeederTest extends TestCase
 
     public function test_every_example_is_accepted_by_the_forms(): void
     {
-        $this->seed(DemoSeeder::class);
         $this->actingAs(User::factory()->create());
+        $this->seed(DemoSeeder::class);
 
         foreach (Client::all() as $client) {
             $this->put("/clients/{$client->id}", $client->toArray())->assertSessionHasNoErrors();
@@ -89,6 +102,10 @@ class DemoSeederTest extends TestCase
         foreach (Contract::all() as $contract) {
             $this->put("/contracts/{$contract->id}", $contract->toArray())->assertSessionHasNoErrors();
         }
+
+        foreach (TripCost::all() as $cost) {
+            $this->put("/costs/{$cost->id}", $cost->toArray())->assertSessionHasNoErrors();
+        }
     }
 
     public function test_it_changes_nothing_when_there_are_records(): void
@@ -103,5 +120,6 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseEmpty('trips');
         $this->assertDatabaseEmpty('packages');
         $this->assertDatabaseEmpty('contracts');
+        $this->assertDatabaseEmpty('trip_costs');
     }
 }

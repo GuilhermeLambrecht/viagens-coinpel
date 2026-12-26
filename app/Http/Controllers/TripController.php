@@ -98,6 +98,10 @@ class TripController extends Controller
             return $list->with('error', "A viagem {$trip->name} tem pacotes cadastrados e não pode ser deletada.");
         }
 
+        if ($trip->costs()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem custos cadastrados e não pode ser deletada.");
+        }
+
         $trip->delete();
 
         return $list->with('success', 'Viagem deletada.');

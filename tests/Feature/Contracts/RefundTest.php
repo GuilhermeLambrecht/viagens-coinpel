@@ -59,7 +59,7 @@ class RefundTest extends TestCase
         $this->assertSame([ContractStatus::Canceled, '45.50'], [$contract->refresh()->status, $contract->cancellation_fee]);
         $this->assertTrue($contract->isToRefund());
 
-        $this->from('/contracts?status=to_refund')->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'amount' => '154.50'])
+        $this->from('/contracts?status=to_refund')->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'refund_amount' => '154.50'])
             ->assertRedirect('/contracts?status=to_refund')
             ->assertSessionHas('success', 'Reembolso de R$ 154,50 registrado.');
 
@@ -171,12 +171,12 @@ class RefundTest extends TestCase
         $contract = $this->cancel($this->contract(received: 200), 50);
 
         foreach (['', 'cheque', ['pix'], null] as $method) {
-            $this->post("/contracts/{$contract->id}/refund", ['refund_method' => $method, 'amount' => '150.00'])->assertSessionHas('error', 'Escolha a forma do reembolso.');
+            $this->post("/contracts/{$contract->id}/refund", ['refund_method' => $method, 'refund_amount' => '150.00'])->assertSessionHas('error', 'Escolha a forma do reembolso.');
         }
 
         // Outra pessoa mudou a multa com a janela aberta.
         foreach (['200.00', '', ['150.00'], null] as $amount) {
-            $this->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'amount' => $amount])->assertSessionHas('error', self::AMOUNT_CHANGED);
+            $this->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'refund_amount' => $amount])->assertSessionHas('error', self::AMOUNT_CHANGED);
         }
 
         $this->assertDatabaseEmpty('refunds');
@@ -187,7 +187,7 @@ class RefundTest extends TestCase
         $contract = $this->cancel($this->contract(received: 200));
 
         $this->refund($contract, '200.00')->assertSessionHas('success');
-        $this->actingAs(User::factory()->create())->post("/contracts/{$contract->id}/refund", ['refund_method' => 'cash', 'amount' => '200.00'])->assertSessionHas('error', self::NOTHING_TO_REFUND);
+        $this->actingAs(User::factory()->create())->post("/contracts/{$contract->id}/refund", ['refund_method' => 'cash', 'refund_amount' => '200.00'])->assertSessionHas('error', self::NOTHING_TO_REFUND);
 
         $this->assertSame([PaymentMethod::Pix, $this->user->id], [Refund::sole()->method, Refund::sole()->refunder_id]);
     }
@@ -357,7 +357,7 @@ class RefundTest extends TestCase
         $window = $this->window(['id' => 'refund-client', 'url' => route('contracts.refund', $contract), 'name' => 'Ana Martins na viagem ChocoFest', 'amount' => '200.00', 'price' => 'R$ 200,00']);
 
         foreach (['/contracts', "/trips/{$this->trip->id}/passengers", "/contracts/{$contract->id}/edit"] as $page) {
-            $this->get($page)->assertOk()->assertSee('id="refund-client-title"', false)->assertSee($window, false);
+            $this->get($page)->assertOk()->assertSee('id="refund-client-title"', false)->assertSee($window, false)->assertSee('name="refund_amount" :value="amount"', false);
         }
 
         $this->refund($contract, '200.00');
@@ -430,7 +430,7 @@ class RefundTest extends TestCase
     {
         $contract = $this->cancel($this->contract(received: 200));
 
-        $this->post('/contracts/99999/refund', ['refund_method' => 'pix', 'amount' => '200.00'])->assertNotFound();
+        $this->post('/contracts/99999/refund', ['refund_method' => 'pix', 'refund_amount' => '200.00'])->assertNotFound();
         $this->put('/contracts/abc/cancellation-fee')->assertNotFound();
 
         auth()->logout();
@@ -452,7 +452,7 @@ class RefundTest extends TestCase
 
     private function refund(Contract $contract, string $amount): TestResponse
     {
-        return $this->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'amount' => $amount]);
+        return $this->post("/contracts/{$contract->id}/refund", ['refund_method' => 'pix', 'refund_amount' => $amount]);
     }
 
     private function cancel(Contract $contract, float $fee = 0): Contract

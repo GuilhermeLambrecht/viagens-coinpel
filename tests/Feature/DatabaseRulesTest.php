@@ -8,6 +8,7 @@ use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\QueryException;
@@ -49,6 +50,8 @@ class DatabaseRulesTest extends TestCase
     #[TestWith(['contracts', Refund::class, 'contract_id'])]
     #[TestWith(['users', Refund::class, 'refunder_id'])]
     #[TestWith(['trips', Package::class, 'trip_id'])]
+    #[TestWith(['trips', TripCost::class, 'trip_id'])]
+    #[TestWith(['users', TripCost::class, 'creator_id'])]
     #[TestWith(['vehicles', Trip::class, 'vehicle_id'])]
     #[TestWith(['drivers', Trip::class, 'driver_id'])]
     public function test_what_is_in_use_cannot_be_deleted(string $table, string $usedBy, string $column): void

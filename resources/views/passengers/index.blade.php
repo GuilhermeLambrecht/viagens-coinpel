@@ -21,9 +21,7 @@
     </x-page-title>
 
     <div class="flex flex-col gap-5 p-4 lg:pr-8 lg:pl-[22px]">
-        <p class="text-center text-muted">
-            {{ $trip->origin }} para {{ $trip->destination }}, saída em {{ $trip->departure_at->format('d/m/Y') }} às {{ $trip->departure_at->format('H:i') }}, veículo {{ $trip->vehicle->prefix }}
-        </p>
+        <x-trip-route :$trip />
 
         <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
             @if ($isCanceled)

@@ -104,6 +104,14 @@ class Trip extends Model
     }
 
     /**
+     * @return HasMany<TripCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(TripCost::class);
+    }
+
+    /**
      * Quem vai viajar, em ordem alfabética, com o que cada pessoa comprou.
      *
      * @return Collection<int, Contract>
@@ -175,6 +183,19 @@ class Trip extends Model
     public function formattedToReceive(): string
     {
         return $this->formatPrice($this->payments()->pending()->sum('amount'));
+    }
+
+    /**
+     * O que o TripBalance precisa para fazer as contas, em uma consulta só para todas as viagens.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeWithBalance(Builder $query): void
+    {
+        $query->withSum(['payments as paid_amount' => fn (Builder $query) => $query->received()], 'amount')
+            ->withSum(['payments as pending_amount' => fn (Builder $query) => $query->pending()], 'amount')
+            ->withSum('contracts as fees_amount', 'cancellation_fee')
+            ->withSum('costs as costs_amount', 'amount');
     }
 
     /**

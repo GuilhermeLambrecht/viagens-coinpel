@@ -19,7 +19,7 @@ class RefundRequest extends FormRequest
         return [
             'refund_method' => ['required', Rule::enum(PaymentMethod::class)],
             // O valor que a pessoa viu na janela. Enquanto isso, alguém pode ter mudado a multa.
-            'amount' => ['required', Rule::in([$this->route('contract')->refundAmount()])],
+            'refund_amount' => ['required', Rule::in([$this->route('contract')->refundAmount()])],
         ];
     }
 
@@ -30,7 +30,7 @@ class RefundRequest extends FormRequest
     {
         return [
             'refund_method.*' => 'Escolha a forma do reembolso.',
-            'amount.*' => 'O valor a devolver mudou. Confira o contrato e tente de novo.',
+            'refund_amount.*' => 'O valor a devolver mudou. Confira o contrato e tente de novo.',
         ];
     }
 

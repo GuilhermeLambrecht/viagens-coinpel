@@ -7,6 +7,7 @@ use App\Http\Requests\StatisticsRequest;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
+use App\Services\TripBalance;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,12 +22,15 @@ class StatisticsController extends Controller
     {
         $year = $request->year();
         $statuses = $this->tripsByStatus($year);
+        $trips = Trip::query()->select('id', 'status', 'departure_at')->departingIn($year)->withBalance()->get();
 
         return view('statistics.index', [
             'year' => $year,
             'years' => $request->years(),
             'statuses' => $statuses,
             'percentages' => $this->percentages($statuses),
+            'balance' => TripBalance::of($trips),
+            'monthlyBalances' => $this->balancesByMonth($trips),
             'months' => $this->tripsByMonth($year),
             'vehicles' => $this->ranking(Vehicle::query(), fn (Builder $query) => $query->orderBy('prefix'), $year),
             'drivers' => $this->ranking(Driver::query(), fn (Builder $query) => $query->orderAlphabetically(), $year),
@@ -82,6 +86,19 @@ class StatisticsController extends Controller
             ->pluck('total', 'month');
 
         return collect(range(1, 12))->mapWithKeys(fn (int $month) => [$month => $totals->get($month, 0)]);
+    }
+
+    /**
+     * As contas de cada mês, de janeiro (1) a dezembro (12). Vale o mês da saída, e não o do pagamento, para o dinheiro ficar junto dos custos da viagem.
+     *
+     * @param  Collection<int, Trip>  $trips
+     * @return Collection<int, TripBalance>
+     */
+    private function balancesByMonth(Collection $trips): Collection
+    {
+        $byMonth = $trips->groupBy(fn (Trip $trip) => $trip->departure_at->month);
+
+        return collect(range(1, 12))->mapWithKeys(fn (int $month) => [$month => TripBalance::of($byMonth->get($month, collect()))]);
     }
 
     /**

@@ -116,6 +116,22 @@ class User extends Authenticatable
         return $this->hasMany(Refund::class, 'refunder_id');
     }
 
+    /**
+     * @return HasMany<TripCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(TripCost::class, 'creator_id');
+    }
+
+    /**
+     * O histórico do dinheiro não pode perder quem fez cada parte dele.
+     */
+    public function hasHandledMoney(): bool
+    {
+        return $this->sales()->exists() || $this->receivedPayments()->exists() || $this->refunds()->exists() || $this->costs()->exists();
+    }
+
     public function isBlocked(): bool
     {
         return $this->blocked_at !== null;
