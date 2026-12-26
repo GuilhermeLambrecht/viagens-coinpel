@@ -16,8 +16,11 @@ class RestoreExpiredForm
 {
     private const KEY = 'expired_form';
 
-    /** As senhas nunca ficam guardadas, e os outros são do próprio formulário. */
-    private const NOT_KEPT = ['_token', '_method', 'password', 'password_confirmation', 'current_password'];
+    /**
+     * Os dois primeiros são do próprio formulário, e as senhas nunca ficam guardadas.
+     * Os últimos são das janelas de um pagamento e de um reembolso, que voltam fechadas e podem ser abertas para outro.
+     */
+    private const NOT_KEPT = ['_token', '_method', 'password', 'password_confirmation', 'current_password', 'payment_method', 'due_date', 'refund_method', 'refund_amount', 'fee'];
 
     public static function keep(Request $request): ?RedirectResponse
     {

@@ -20,6 +20,14 @@ class ClientRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    public function messages(): array
+    {
+        return $this->clientMessages();
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function attributes(): array
     {
         return $this->clientAttributes();

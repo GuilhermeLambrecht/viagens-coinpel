@@ -13,7 +13,9 @@ use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\DemoSeeder;
@@ -64,12 +66,12 @@ class ChangeLogTest extends TestCase
         $client = Client::factory()->create($this->client());
 
         $this->put("/clients/{$client->id}", $this->client([
-            'name' => 'Ana Paula Martins', 'cpf' => '529.982.247-25', 'phone' => '(53) 984492078', 'email' => 'nova@example.com', 'city' => 'Rio Grande', 'state' => 'SC',
+            'name' => 'Ana Paula Martins', 'birth_date' => '1987-08-02', 'cpf' => '529.982.247-25', 'phone' => '(53) 984492078', 'email' => 'nova@example.com', 'city' => 'Rio Grande', 'state' => 'SC',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame('Editou o cliente Ana Paula Martins', $this->lastActivity()->description);
-        $this->assertSame("Nome: de Ana Martins para Ana Paula Martins\nDados alterados: CPF, Telefone, E-mail, Cidade, Estado", $this->lastActivity()->details);
-        $this->assertNothingLeaked('52998224725', '529.982', '984492078', 'nova@example.com', 'Rio Grande');
+        $this->assertSame("Nome: de Ana Martins para Ana Paula Martins\nDados alterados: Data de nascimento, CPF, Telefone, E-mail, Cidade, Estado", $this->lastActivity()->details);
+        $this->assertNothingLeaked('1987-08-02', '02/08/1987', '1991-03-14', '14/03/1991', '52998224725', '529.982', '984492078', 'nova@example.com', 'Rio Grande');
     }
 
     public function test_trip_shows_the_values_before_and_after(): void
@@ -125,20 +127,43 @@ class ChangeLogTest extends TestCase
     {
         $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for(Trip::factory()->create(['name' => 'ChocoFest']))->create();
 
-        $this->put("/contracts/{$contract->id}", ['status' => ContractStatus::Paid->value])->assertSessionHasNoErrors();
+        $this->put("/contracts/{$contract->id}", ['status' => ContractStatus::Canceled->value])->assertSessionHasNoErrors();
         $this->assertSame('Editou o contrato de Ana Martins na viagem ChocoFest', $this->lastActivity()->description);
-        $this->assertSame('Situação: de Pendente para Pago', $this->lastActivity()->details);
+        $this->assertSame('Situação: de Pendente para Cancelado', $this->lastActivity()->details);
+    }
+
+    public function test_payment_received_and_undone_are_recorded(): void
+    {
+        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for(Trip::factory()->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00']))->create(['price' => 390]);
+        $payment = $contract->payments()->sole();
+        $name = 'o pagamento de R$ 390,00 de Ana Martins na viagem ChocoFest';
+        $last = fn (int $count) => Activity::latest('id')->take($count)->get()->map(fn (Activity $activity) => [$activity->module, $activity->action, $activity->description, $activity->details])->all();
+
+        $this->put("/payments/{$payment->id}", ['due_date' => '2026-12-26'])->assertSessionHas('success');
+        $this->assertSame([[ActivityModule::Payments, ActivityAction::Updated, "Editou {$name}", 'Vencimento: de 28/12/2026 para 26/12/2026']], $last(1));
+
+        $this->post("/payments/{$payment->id}/receipt", ['payment_method' => 'pix'])->assertSessionHas('success');
+        $this->assertSame([
+            [ActivityModule::Contracts, ActivityAction::Updated, 'Editou o contrato de Ana Martins na viagem ChocoFest', 'Situação: de Pendente para Pago'],
+            [ActivityModule::Payments, ActivityAction::Received, "Recebeu {$name}", 'Recebido em 23/12/2026, Pix, por Pedro Costa'],
+        ], $last(2));
+
+        $this->delete("/payments/{$payment->id}/receipt")->assertSessionHas('success');
+        $this->assertSame([
+            [ActivityModule::Contracts, ActivityAction::Updated, 'Editou o contrato de Ana Martins na viagem ChocoFest', 'Situação: de Pago para Pendente'],
+            [ActivityModule::Payments, ActivityAction::ReceiptUndone, "Marcou como não recebido {$name}", 'Recebido em 23/12/2026, Pix, por Pedro Costa'],
+        ], $last(2));
     }
 
     public function test_what_was_deleted_stays_in_the_log(): void
     {
         $trip = Trip::factory()->for(Vehicle::factory()->state(['prefix' => 202]))->create(['name' => 'ChocoFest', 'departure_at' => '2026-12-28 15:00']);
-        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for($trip)->create(['price' => 1390]);
+        $contract = Contract::factory()->for(Client::factory()->create(['name' => 'Ana Martins']))->for($trip)->for($this->user, 'seller')->create(['price' => 1390]);
 
         $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
 
         $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
-        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nValor: R$ 1.390,00\nSituação: Pendente", $this->lastActivity()->details);
+        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nDesconto: R$ 0,00\nMulta: R$ 0,00\nSituação: Pendente", $this->lastActivity()->details);
     }
 
     public function test_other_order_of_the_same_options_is_not_a_change(): void
@@ -183,7 +208,7 @@ class ChangeLogTest extends TestCase
         $this->delete("/clients/{$client->id}")->assertSessionHas('success');
 
         $this->assertSame('Nome: Ana Martins', $this->lastActivity()->details);
-        $this->assertNothingLeaked('11122233396', '53999990001', 'ana@example.com', 'Rio Grande');
+        $this->assertNothingLeaked('1991-03-14', '14/03/1991', '11122233396', '53999990001', 'ana@example.com', 'Rio Grande');
     }
 
     public function test_driver_with_a_new_photo_is_recorded_once(): void
@@ -262,7 +287,9 @@ class ChangeLogTest extends TestCase
     #[TestWith([Contract::class])]
     #[TestWith([Driver::class, ['photo_path']])]
     #[TestWith([Package::class])]
+    #[TestWith([Payment::class, [], ['contract_id', 'amount']])]
     #[TestWith([Trip::class])]
+    #[TestWith([TripCost::class])]
     #[TestWith([User::class, [], ['must_change_password']])]
     #[TestWith([Vehicle::class])]
     public function test_no_field_is_forgotten_by_the_log(string $model, array $extra = [], array $ignored = []): void
@@ -296,7 +323,7 @@ class ChangeLogTest extends TestCase
             ])->assertSessionHasNoErrors();
         }
 
-        foreach (['clients' => Client::all(), 'vehicles' => Vehicle::all(), 'packages' => Package::all(), 'contracts' => Contract::all()] as $module => $records) {
+        foreach (['clients' => Client::all(), 'vehicles' => Vehicle::all(), 'packages' => Package::all(), 'contracts' => Contract::all(), 'costs' => TripCost::all()] as $module => $records) {
             foreach ($records as $record) {
                 // O formulário de um pacote já vendido não envia a viagem nem os itens.
                 $this->put("/{$module}/{$record->id}", $module === 'packages' ? $record->only('name', 'price') : $record->toArray())->assertSessionHasNoErrors();
@@ -372,7 +399,7 @@ class ChangeLogTest extends TestCase
      */
     private function client(array $data = []): array
     {
-        return ['name' => 'Ana Martins', 'cpf' => '11122233396', 'phone' => '53999990001', 'email' => 'ana@example.com', 'city' => 'Pelotas', 'state' => 'RS', ...$data];
+        return ['name' => 'Ana Martins', 'birth_date' => '1991-03-14', 'cpf' => '11122233396', 'phone' => '53999990001', 'email' => 'ana@example.com', 'city' => 'Pelotas', 'state' => 'RS', ...$data];
     }
 
     /**

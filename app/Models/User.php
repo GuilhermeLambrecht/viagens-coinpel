@@ -11,6 +11,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -89,6 +90,46 @@ class User extends Authenticatable
     protected function email(): Attribute
     {
         return Attribute::set(fn (string $value) => Str::lower($value));
+    }
+
+    /**
+     * @return HasMany<Contract, $this>
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Contract::class, 'seller_id');
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function receivedPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'receiver_id');
+    }
+
+    /**
+     * @return HasMany<Refund, $this>
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class, 'refunder_id');
+    }
+
+    /**
+     * @return HasMany<TripCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(TripCost::class, 'creator_id');
+    }
+
+    /**
+     * O histórico do dinheiro não pode perder quem fez cada parte dele.
+     */
+    public function hasHandledMoney(): bool
+    {
+        return $this->sales()->exists() || $this->receivedPayments()->exists() || $this->refunds()->exists() || $this->costs()->exists();
     }
 
     public function isBlocked(): bool

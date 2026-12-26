@@ -3,14 +3,21 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CancellationFeeController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientSearchController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\ContractStatementController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverPhotoController;
 use App\Http\Controllers\PackageController;
+use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentReceiptController;
+use App\Http\Controllers\RefundController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TripController;
+use App\Http\Controllers\TripCostController;
 use App\Http\Controllers\UserBlockController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
@@ -53,6 +60,9 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::resource('trips', TripController::class)->except('show');
         Route::get('trips/{trip}/duplicate', [TripController::class, 'duplicate'])->name('trips.duplicate');
         Route::get('trips/{trip}/return', [TripController::class, 'createReturn'])->name('trips.return');
+        Route::get('trips/{trip}/passengers', [PassengerController::class, 'index'])->name('trips.passengers');
+        Route::get('trips/{trip}/boarding-list', [PassengerController::class, 'print'])->name('trips.boarding-list');
+        Route::resource('trips.costs', TripCostController::class)->shallow()->except('show')->names('trips.costs');
 
         Route::resource('packages', PackageController::class)->except('show');
 
@@ -60,8 +70,19 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::resource('clients', ClientController::class)->except('show');
 
         Route::resource('contracts', ContractController::class)->except('show');
+        Route::get('contracts/{contract}/statement', ContractStatementController::class)->name('contracts.statement');
         Route::get('trips/{trip}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-trip');
         Route::get('clients/{client}/contracts/create', [ContractController::class, 'create'])->name('contracts.create-for-client');
+
+        // Um pagamento nasce com a venda e some com o contrato. Aqui, só muda o vencimento ou o recebimento.
+        Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
+        Route::post('payments/{payment}/receipt', [PaymentReceiptController::class, 'store'])->name('payments.receive');
+        Route::delete('payments/{payment}/receipt', [PaymentReceiptController::class, 'destroy'])->name('payments.undo-receipt');
+
+        // Quem cancelou recebe de volta o que pagou, menos a multa.
+        Route::put('contracts/{contract}/cancellation-fee', [CancellationFeeController::class, 'update'])->name('contracts.update-fee');
+        Route::post('contracts/{contract}/refund', [RefundController::class, 'store'])->name('contracts.refund');
+        Route::delete('contracts/{contract}/refund', [RefundController::class, 'destroy'])->name('contracts.undo-refund');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
 

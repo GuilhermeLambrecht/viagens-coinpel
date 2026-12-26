@@ -14,8 +14,11 @@ enum ActivityModule: string
     case Access = 'access';
     case Clients = 'clients';
     case Contracts = 'contracts';
+    case Costs = 'trip_costs';
     case Drivers = 'drivers';
     case Packages = 'packages';
+    case Payments = 'payments';
+    case Refunds = 'refunds';
     case Users = 'users';
     case Vehicles = 'vehicles';
     case Trips = 'trips';
@@ -26,8 +29,11 @@ enum ActivityModule: string
             self::Access => 'Acesso ao sistema',
             self::Clients => 'Clientes',
             self::Contracts => 'Contratos',
+            self::Costs => 'Custos',
             self::Drivers => 'Motoristas',
             self::Packages => 'Pacotes',
+            self::Payments => 'Pagamentos',
+            self::Refunds => 'Reembolsos',
             self::Users => 'Usuários',
             self::Vehicles => 'Veículos',
             self::Trips => 'Viagens',

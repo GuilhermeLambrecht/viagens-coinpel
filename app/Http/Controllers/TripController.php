@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TripStatus;
 use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ListTripsRequest;
 use App\Http\Requests\TripRequest;
@@ -68,9 +69,21 @@ class TripController extends Controller
 
     public function update(TripRequest $request, Trip $trip): RedirectResponse
     {
+        $wasCanceled = $trip->status === TripStatus::Canceled;
+
         $trip->update($request->tripData());
 
-        return redirect()->route('trips.index', $request->query())->with('success', 'Viagem atualizada.');
+        if (! $wasCanceled && $trip->status === TripStatus::Canceled && $trip->hasRefundsToGive()) {
+            return redirect()->route('trips.index', $request->query())->with('success', 'Viagem atualizada. Veja quem precisa ser reembolsado em "Ver passageiros".');
+        }
+
+        $moved = match ($count = $trip->bringPaymentsForward()) {
+            0 => '',
+            1 => ' 1 pagamento passou a vencer no dia da saída.',
+            default => " {$count} pagamentos passaram a vencer no dia da saída.",
+        };
+
+        return redirect()->route('trips.index', $request->query())->with('success', "Viagem atualizada.{$moved}");
     }
 
     public function destroy(Request $request, Trip $trip): RedirectResponse
@@ -83,6 +96,10 @@ class TripController extends Controller
 
         if ($trip->packages()->exists()) {
             return $list->with('error', "A viagem {$trip->name} tem pacotes cadastrados e não pode ser deletada.");
+        }
+
+        if ($trip->costs()->exists()) {
+            return $list->with('error', "A viagem {$trip->name} tem custos cadastrados e não pode ser deletada.");
         }
 
         $trip->delete();

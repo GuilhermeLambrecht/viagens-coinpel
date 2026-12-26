@@ -38,7 +38,7 @@
             <x-record-version :record="$trip" />
         @endif
 
-        <h1 class="flex min-h-[67px] flex-wrap items-center justify-center gap-x-7 bg-line/20 px-4 py-2 text-2xl lg:mt-[19px] lg:text-[32px]">
+        <x-page-title>
             @if ($trip->exists)
                 {{ $trip->origin }}
                 <x-icon.chevron-right class="h-5 w-[13px] shrink-0" />
@@ -47,7 +47,7 @@
             @else
                 Nova viagem
             @endif
-        </h1>
+        </x-page-title>
 
         <div class="flex flex-col gap-[30px] px-4 pt-6 lg:px-[30px] lg:pt-[42px]">
             <section>

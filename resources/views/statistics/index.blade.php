@@ -30,6 +30,8 @@
             @foreach ([App\Enums\TripStatus::Completed, App\Enums\TripStatus::InProgress, App\Enums\TripStatus::Canceled] as $status)
                 <x-statistics.card :label="$status->pluralLabel()" :value="$statuses[$status->value]" :percentage="$percentages[$status->value]" :color="$status->color()" />
             @endforeach
+
+            <x-statistics.balance :$balance />
         </dl>
 
         <x-statistics.panel title="Viagens por mês">
@@ -57,6 +59,39 @@
                     </li>
                 @endforeach
             </ol>
+        </x-statistics.panel>
+
+        <x-statistics.panel title="Lucro por mês" note="No mês em que a viagem sai, com o dinheiro das canceladas">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right text-xs whitespace-nowrap sm:text-base">
+                    <thead>
+                        <tr class="border-b border-line text-strong">
+                            <th scope="col" class="pb-2 text-left font-normal">Mês</th>
+                            <th scope="col" class="pb-2 pl-2 font-normal">Recebido</th>
+                            <th scope="col" class="pb-2 pl-2 font-normal">Custos</th>
+                            <th scope="col" class="pb-2 pl-2 font-normal">Lucro</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($monthlyBalances as $month => $monthly)
+                            @php
+                                $date = today()->setDate($year, $month, 1);
+                            @endphp
+
+                            <tr @class(['border-b border-line last:border-0', 'text-placeholder' => $monthly->isEmpty()])>
+                                <th scope="row" class="py-2 text-left font-normal">
+                                    {{-- No celular o nome abreviado deixa lugar para os valores. --}}
+                                    <span class="sm:hidden">{{ Str::ucfirst($date->translatedFormat('M')) }}</span>
+                                    <span class="hidden sm:inline">{{ Str::ucfirst($date->translatedFormat('F')) }}</span>
+                                </th>
+                                <td class="pl-2">{{ $monthly->received() }}</td>
+                                <td class="pl-2">{{ $monthly->costs() }}</td>
+                                <td @class(['pl-2', 'text-error' => $monthly->isLoss()])>{{ $monthly->profit() }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         </x-statistics.panel>
 
         <div class="grid gap-5 lg:grid-cols-2">

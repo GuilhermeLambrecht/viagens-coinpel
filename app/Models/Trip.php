@@ -12,10 +12,12 @@ use App\Models\Concerns\Searchable;
 use Carbon\CarbonInterface;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Trip extends Model
 {
@@ -99,6 +101,127 @@ class Trip extends Model
     public function soldSeats(): HasMany
     {
         return $this->contracts()->whereNot('status', ContractStatus::Canceled);
+    }
+
+    /**
+     * @return HasMany<TripCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(TripCost::class);
+    }
+
+    /**
+     * Quem vai viajar, em ordem alfabética, com o que cada pessoa comprou.
+     *
+     * @return Collection<int, Contract>
+     */
+    public function passengerContracts(): Collection
+    {
+        return $this->soldSeats()->with(['client', 'trip', 'package'])->withMoney()->orderByClient()->get();
+    }
+
+    /**
+     * Com quem a agência precisa falar depois de cancelar a viagem: quem ia viajar e quem já tinha pago e desistido.
+     *
+     * @return Collection<int, Contract>
+     */
+    public function contractsToSettle(): Collection
+    {
+        return $this->contracts()
+            ->where(fn (Builder $query) => $query->whereNot('status', ContractStatus::Canceled)->orWhereHas('payments', fn (Builder $query) => $query->received()))
+            ->with(['client', 'trip', 'package'])
+            ->withMoney()
+            ->orderByClient()
+            ->get();
+    }
+
+    /**
+     * As contas de uma viagem cancelada. O que foi pago, menos as multas e o que já voltou para os clientes, é o que falta devolver.
+     *
+     * @param  Collection<int, Contract>  $contracts  Os do contractsToSettle().
+     * @return array<string, string>
+     */
+    public function settlement(Collection $contracts): array
+    {
+        return array_map($this->formatPrice(...), [
+            'Já pago' => $contracts->sum(fn (Contract $contract) => (float) $contract->receivedAmount()),
+            'Multas' => $contracts->sum('cancellation_fee'),
+            'Já devolvido' => $contracts->sum('refund.amount'),
+            'Falta devolver' => $contracts->sum(fn (Contract $contract) => $contract->isToRefund() ? (float) $contract->refundAmount() : 0),
+        ]);
+    }
+
+    /**
+     * Os pagamentos de quem vai viajar. O que foi pago em um contrato cancelado não entra.
+     *
+     * @return HasManyThrough<Payment, Contract, $this>
+     */
+    public function payments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Payment::class, Contract::class)->whereNot('contracts.status', ContractStatus::Canceled);
+    }
+
+    /**
+     * @return HasManyThrough<Refund, Contract, $this>
+     */
+    public function refunds(): HasManyThrough
+    {
+        return $this->hasManyThrough(Refund::class, Contract::class);
+    }
+
+    public function hasRefundsToGive(): bool
+    {
+        return $this->contracts()->toRefund()->exists();
+    }
+
+    public function formattedReceived(): string
+    {
+        return $this->formatPrice($this->payments()->received()->sum('amount'));
+    }
+
+    public function formattedToReceive(): string
+    {
+        return $this->formatPrice($this->payments()->pending()->sum('amount'));
+    }
+
+    /**
+     * O que o TripBalance precisa para fazer as contas, em uma consulta só para todas as viagens.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeWithBalance(Builder $query): void
+    {
+        $query->withSum(['payments as paid_amount' => fn (Builder $query) => $query->received()], 'amount')
+            ->withSum(['payments as pending_amount' => fn (Builder $query) => $query->pending()], 'amount')
+            ->withSum('contracts as fees_amount', 'cancellation_fee')
+            ->withSum('costs as costs_amount', 'amount');
+    }
+
+    /**
+     * @return HasManyThrough<Payment, Contract, $this>
+     */
+    public function paymentsDueAfter(CarbonInterface $departure): HasManyThrough
+    {
+        return $this->payments()->pending()->where('due_date', '>', $departure->toDateString());
+    }
+
+    /**
+     * Ninguém viaja devendo: se a viagem passa a sair antes, o que venceria depois passa a vencer no dia da saída.
+     *
+     * @return int Quantos pagamentos mudaram.
+     */
+    public function bringPaymentsForward(): int
+    {
+        if ($this->status === TripStatus::Canceled) {
+            return 0;
+        }
+
+        return $this->paymentsDueAfter($this->departure_at)
+            ->with(['contract.client', 'contract.trip'])
+            ->get()
+            ->each(fn (Payment $payment) => $payment->update(['due_date' => $this->departure_at->toDateString()]))
+            ->count();
     }
 
     /**

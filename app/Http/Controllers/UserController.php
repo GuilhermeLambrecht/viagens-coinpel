@@ -63,9 +63,17 @@ class UserController extends Controller
     {
         Gate::authorize('delete', $user);
 
+        $list = redirect()->route('users.index', $request->query());
+
+        if ($user->hasHandledMoney()) {
+            $advice = $user->isBlocked() ? 'O acesso já está bloqueado.' : 'Para tirar o acesso, use "Bloquear usuário".';
+
+            return $list->with('error', "O usuário {$user->name} tem vendas, pagamentos, reembolsos ou custos registrados e não pode ser deletado. {$advice}");
+        }
+
         $user->delete();
 
-        return redirect()->route('users.index', $request->query())->with('success', 'Usuário deletado.');
+        return $list->with('success', 'Usuário deletado.');
     }
 
     /**

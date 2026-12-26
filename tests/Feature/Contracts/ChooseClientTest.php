@@ -168,6 +168,7 @@ class ChooseClientTest extends TestCase
 
         $this->assertSame('Bruno Costa', $contract->client->name);
         $this->assertSame('52998224725', $contract->client->cpf);
+        $this->assertSame('1987-08-02', $contract->client->birth_date->toDateString());
         $this->assertSame('bruno@example.com', $contract->client->email);
         $this->assertTrue($contract->trip->is($this->trip));
         $this->assertEqualsCanonicalizing(['Cadastrou o cliente Bruno Costa', 'Cadastrou o contrato de Bruno Costa na viagem ChocoFest'], Activity::latest('id')->take(2)->pluck('description')->all());
@@ -175,11 +176,20 @@ class ChooseClientTest extends TestCase
 
     public function test_new_client_follows_the_same_rules_of_the_clients_screen(): void
     {
-        $this->post('/contracts', $this->newClient(['name' => '', 'cpf' => '111.222.333-96', 'phone' => '123', 'city' => '', 'state' => 'XX']))
-            ->assertSessionHasErrors(['name', 'cpf' => 'O campo CPF já está em uso em outro cadastro.', 'phone', 'city', 'state']);
+        $this->post('/contracts', $this->newClient(['name' => '', 'birth_date' => '2026-12-24', 'cpf' => '111.222.333-96', 'phone' => '123', 'city' => '', 'state' => 'XX']))
+            ->assertSessionHasErrors(['name', 'birth_date' => 'Informe uma data de nascimento válida.', 'cpf' => 'O campo CPF já está em uso em outro cadastro.', 'phone', 'city', 'state']);
 
         $this->assertDatabaseCount('clients', 1);
         $this->assertDatabaseEmpty('contracts');
+    }
+
+    public function test_client_without_a_birth_date_can_still_buy(): void
+    {
+        $this->client->update(['birth_date' => null]);
+
+        $this->post('/contracts', ['client_id' => $this->client->id, 'purchase' => $this->trip->id, 'due_dates' => ['2026-12-28']])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('contracts', 1);
     }
 
     public function test_new_client_is_not_saved_when_the_sale_is_refused(): void
@@ -234,7 +244,7 @@ class ChooseClientTest extends TestCase
         $page = "/trips/{$this->trip->id}/contracts/create";
         $send = fn (array $data) => $this->withHeader('referer', url($page))->post('/contracts', ['_token' => 'vencido', ...$data])->assertRedirect($page);
 
-        $send(['client_search' => 'Ana Paula Martins', 'client_id' => (string) $this->client->id, 'purchase' => '', 'status' => 'paid']);
+        $send(['client_search' => 'Ana Paula Martins', 'client_id' => (string) $this->client->id, 'purchase' => '']);
         $this->assertChosen($this->client, $this->get($page)->assertDontSee('selected>Passagem avulsa', false));
 
         $send($this->newClient());
@@ -254,7 +264,7 @@ class ChooseClientTest extends TestCase
         // A tela mostra o valor novo, mas envia o de antes, que é o que o cliente ouviu.
         $expire();
         $this->trip->update(['ticket_price' => 80]);
-        $this->get($page)->assertSee('Passagem avulsa - R$ 80,00')->assertSee(Js::from($sale)->toHtml(), false);
+        $this->get($page)->assertSee('Passagem avulsa - R$ 80,00')->assertSee($this->encoded(['unchecked' => $sale]), false);
 
         $expire();
         $this->trip->update(['status' => TripStatus::Canceled]);
@@ -293,13 +303,14 @@ class ChooseClientTest extends TestCase
         return [
             'new_client' => '1',
             'name' => 'Bruno Costa',
+            'birth_date' => '1987-08-02',
             'cpf' => '529.982.247-25',
             'phone' => '(53) 984490000',
             'email' => 'Bruno@example.com',
             'city' => 'Pelotas',
             'state' => 'RS',
             'purchase' => $this->trip->id,
-            'status' => 'paid',
+            'due_dates' => ['2026-12-28'],
             ...$overrides,
         ];
     }

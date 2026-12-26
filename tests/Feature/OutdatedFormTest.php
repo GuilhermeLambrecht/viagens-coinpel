@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ContractStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
@@ -108,6 +112,21 @@ class OutdatedFormTest extends TestCase
         $this->from($page)->put("/users/{$user->id}", ['version' => $version, 'name' => 'Maria', 'email' => $user->email])->assertSessionHas('error', self::OUTDATED);
     }
 
+    public function test_payment_received_by_someone_else_counts_as_a_change_in_the_contract(): void
+    {
+        $contract = Contract::factory()->create(['price' => 100]);
+        Payment::factory()->for($contract)->create();
+        $page = "/contracts/{$contract->id}/edit";
+        $version = $this->versionOn($page);
+
+        // Ainda falta uma parcela, então a situação continua a mesma.
+        $this->travel(1)->minutes();
+        $contract->payments->first()->receive(PaymentMethod::Pix, User::factory()->create());
+
+        $this->from($page)->put("/contracts/{$contract->id}", ['version' => $version, 'status' => 'canceled'])->assertSessionHas('error', self::OUTDATED);
+        $this->assertSame(ContractStatus::Pending, $contract->refresh()->status);
+    }
+
     public function test_new_record_has_no_version(): void
     {
         foreach (['clients', 'contracts', 'drivers', 'packages', 'trips', 'users', 'vehicles'] as $module) {
@@ -125,6 +144,7 @@ class OutdatedFormTest extends TestCase
         return [
             'cliente' => ['clients', Client::class, ['phone' => '53988887777'], 'value="(53) 988887777"'],
             'contrato' => ['contracts', Contract::class, ['status' => 'paid'], '<option value="paid" selected'],
+            'custo' => ['costs', TripCost::class, ['amount' => '95.50'], 'value="R$ 95,50"'],
             'motorista' => ['drivers', Driver::class, ['street' => 'Rua Nova'], 'value="Rua Nova"'],
             'pacote' => ['packages', Package::class, ['price' => '95.50'], 'value="R$ 95,50"'],
             'viagem' => ['trips', Trip::class, ['origin' => 'Rio Grande'], 'value="Rio Grande"'],

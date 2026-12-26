@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\Amenity;
+use App\Enums\ContractStatus;
 use App\Enums\PackageItem;
+use App\Models\Contract;
 use App\Models\Package;
+use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,6 +105,54 @@ class ExpiredFormTest extends TestCase
 
         $this->assertStringNotContainsString('segredo', json_encode(session()->all()));
         $this->get($page)->assertSee('value="Maria"', false)->assertSee('Se tinha digitado uma senha, digite de novo.');
+    }
+
+    public function test_window_of_a_payment_does_not_come_back_filled(): void
+    {
+        $this->actingAs($this->user);
+
+        $contract = Contract::factory()->create();
+        $payment = $contract->payments()->sole();
+
+        $this->sendExpired('post', "/payments/{$payment->id}/receipt", ['payment_method' => 'cash'], from: '/contracts')->assertRedirect('/contracts');
+
+        // A mesma janela pode ser aberta para outro pagamento.
+        $this->get('/contracts')->assertSee(self::NOTHING_SAVED)->assertSee('<option value="cash" >Dinheiro</option>', false);
+        $this->assertFalse($payment->refresh()->isReceived());
+    }
+
+    public function test_windows_of_a_refund_do_not_come_back_filled(): void
+    {
+        $this->actingAs($this->user);
+
+        $contract = Contract::factory()->create(['price' => 200, 'status' => ContractStatus::Paid]);
+        $contract->update(['status' => ContractStatus::Canceled, 'cancellation_fee' => 20]);
+        $page = "/contracts/{$contract->id}/edit";
+
+        $this->sendExpired('post', "/contracts/{$contract->id}/refund", ['refund_method' => 'cash', 'refund_amount' => '180.00'], from: $page)->assertRedirect($page);
+        $this->get($page)->assertSee(self::NOTHING_SAVED)->assertDontSee('<option value="cash" selected', false)->assertSee('unsavedChanges(false)', false);
+
+        $this->sendExpired('put', "/contracts/{$contract->id}/cancellation-fee", ['fee' => 'R$ 77,00'], from: $page)->assertRedirect($page);
+        $this->get($page)->assertSee(self::NOTHING_SAVED)->assertDontSee('77,00');
+
+        $this->assertSame([null, '20.00'], [$contract->refresh()->refund, $contract->cancellation_fee]);
+    }
+
+    public function test_cost_of_a_trip_comes_back_with_its_value(): void
+    {
+        $this->actingAs($this->user);
+
+        $trip = Trip::factory()->create();
+        $page = "/trips/{$trip->id}/costs/create?search=choco";
+
+        $this->sendExpired('post', "/trips/{$trip->id}/costs?search=choco", ['type' => 'other', 'description' => 'Ingressos', 'amount' => 'R$ 380,00'], from: $page)->assertRedirect($page);
+
+        $this->get($page)
+            ->assertSee(self::NOTHING_SAVED)
+            ->assertSee('<option value="other" selected', false)
+            ->assertSee('value="Ingressos"', false)
+            ->assertSee('value="R$ 380,00"', false);
+        $this->assertDatabaseEmpty('trip_costs');
     }
 
     public function test_data_never_shows_up_in_another_form(): void

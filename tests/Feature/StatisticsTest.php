@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ContractStatus;
 use App\Enums\TripStatus;
 use App\Enums\VehicleType;
+use App\Models\Contract;
 use App\Models\Driver;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,7 +81,7 @@ class StatisticsTest extends TestCase
             ->assertViewHas('months', fn ($months) => $months->all() === [
                 1 => 1, 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 7 => 0, 8 => 0, 9 => 0, 10 => 2, 11 => 0, 12 => 1,
             ])
-            ->assertSeeInOrder(['Janeiro: 1', 'Fevereiro: 0', 'Março: 0', 'Outubro: 2', 'Novembro: 0', 'Dezembro: 1']);
+            ->assertSeeInOrder(['Viagens por mês', 'Sem contar as canceladas', 'Janeiro: 1', 'Fevereiro: 0', 'Março: 0', 'Outubro: 2', 'Novembro: 0', 'Dezembro: 1']);
     }
 
     public function test_highest_month_has_the_highest_bar(): void
@@ -159,6 +162,40 @@ class StatisticsTest extends TestCase
             ->assertSee('<option value="2026" selected>2026</option>', false);
     }
 
+    public function test_money_goes_to_the_month_in_which_the_trip_departs(): void
+    {
+        $this->travelTo('2026-10-01 12:00');
+        $this->money($this->trip('2026-10-31 23:59'), paid: 500, spent: 120.5);
+        $this->money($this->trip('2026-10-10 08:00', TripStatus::Completed), paid: 40, spent: 0);
+        $this->money($this->trip('2026-11-01 00:00'), paid: 0, spent: 75);
+        $this->money($this->trip('2026-12-20 08:00', TripStatus::Canceled), paid: 300, spent: 60);
+        $this->money($this->trip('2025-10-10 08:00'), paid: 9000, spent: 1000);
+
+        $this->travelTo('2026-12-23 12:00');
+
+        $this->get('/statistics')->assertOk()->assertSeeTextInOrder([
+            'Recebido', 'R$ 540,00', 'Falta receber', 'R$ 0,00', 'Custos', 'R$ 255,50', 'Lucro', 'R$ 284,50',
+            'Lucro por mês', 'No mês em que a viagem sai, com o dinheiro das canceladas', 'Mês', 'Recebido', 'Custos', 'Lucro',
+            'Setembro', 'R$ 0,00', 'R$ 0,00', 'R$ 0,00',
+            'Outubro', 'R$ 540,00', 'R$ 120,50', 'R$ 419,50',
+            'Novembro', 'R$ 0,00', 'R$ 75,00', '-R$ 75,00',
+            'Dezembro', 'R$ 0,00', 'R$ 60,00', '-R$ 60,00',
+            'Veículos mais usados',
+        ]);
+
+        $this->get('/statistics?year=2025')->assertSeeTextInOrder(['Recebido', 'R$ 9.000,00', 'Custos', 'R$ 1.000,00', 'Lucro', 'R$ 8.000,00', 'Outubro', 'R$ 9.000,00', 'Novembro', 'R$ 0,00']);
+    }
+
+    public function test_month_without_money_is_faded(): void
+    {
+        $this->money($this->trip('2026-10-10 08:00'), paid: 40, spent: 0);
+        $this->money($this->trip('2026-11-10 08:00'), paid: 0, spent: 40);
+
+        preg_match_all('#<tr class="([^"]*)">\s*<th scope="row"#', $this->get('/statistics')->getContent(), $rows);
+
+        $this->assertSame([9, 10], array_keys(array_filter($rows[1], fn (string $class) => ! str_contains($class, 'text-placeholder'))));
+    }
+
     public function test_page_opens_without_any_trip(): void
     {
         $this->get('/statistics')->assertOk()
@@ -190,6 +227,17 @@ class StatisticsTest extends TestCase
         Trip::factory()->count(4)->create(['departure_at' => '2026-06-10 08:00', 'arrival_at' => '2026-06-10 12:00']);
 
         $this->assertSame($before, $count());
+    }
+
+    private function money(Trip $trip, float $paid, float $spent): void
+    {
+        if ($paid > 0) {
+            Contract::factory()->for($trip)->create(['price' => $paid, 'status' => ContractStatus::Paid]);
+        }
+
+        if ($spent > 0) {
+            TripCost::factory()->for($trip)->create(['amount' => $spent]);
+        }
     }
 
     private function trip(string $departure, TripStatus $status = TripStatus::InProgress, ?Vehicle $vehicle = null, ?Driver $driver = null): Trip
