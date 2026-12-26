@@ -35,7 +35,7 @@ class ContractListTest extends TestCase
         $this->get('/contracts')->assertOk()->assertSeeInOrder([
             'Adicionar contrato', 'Pesquisar contrato',
             'Cliente', 'Viagem', 'Saída', 'Comprou', 'Valor', 'Situação',
-            'Ana Paula Martins', 'ChocoFest', '28/12/2026', 'ChocoFest com hotel', 'R$ 1.390,00', 'Pago', 'Editar contrato', 'Deletar contrato',
+            'Ana Paula Martins', 'ChocoFest', '28/12/2026', 'ChocoFest com hotel', 'R$ 1.390,00', 'Pago', 'Ver comprovante', 'Editar contrato', 'Deletar contrato',
         ]);
     }
 
