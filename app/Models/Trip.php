@@ -186,6 +186,19 @@ class Trip extends Model
     }
 
     /**
+     * O que o TripBalance precisa para fazer as contas, em uma consulta só para todas as viagens.
+     *
+     * @param  Builder<Trip>  $query
+     */
+    public function scopeWithBalance(Builder $query): void
+    {
+        $query->withSum(['payments as paid_amount' => fn (Builder $query) => $query->received()], 'amount')
+            ->withSum(['payments as pending_amount' => fn (Builder $query) => $query->pending()], 'amount')
+            ->withSum('contracts as fees_amount', 'cancellation_fee')
+            ->withSum('costs as costs_amount', 'amount');
+    }
+
+    /**
      * @return HasManyThrough<Payment, Contract, $this>
      */
     public function paymentsDueAfter(CarbonInterface $departure): HasManyThrough

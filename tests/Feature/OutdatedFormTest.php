@@ -10,6 +10,7 @@ use App\Models\Driver;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Trip;
+use App\Models\TripCost;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
@@ -143,6 +144,7 @@ class OutdatedFormTest extends TestCase
         return [
             'cliente' => ['clients', Client::class, ['phone' => '53988887777'], 'value="(53) 988887777"'],
             'contrato' => ['contracts', Contract::class, ['status' => 'paid'], '<option value="paid" selected'],
+            'custo' => ['costs', TripCost::class, ['amount' => '95.50'], 'value="R$ 95,50"'],
             'motorista' => ['drivers', Driver::class, ['street' => 'Rua Nova'], 'value="Rua Nova"'],
             'pacote' => ['packages', Package::class, ['price' => '95.50'], 'value="R$ 95,50"'],
             'viagem' => ['trips', Trip::class, ['origin' => 'Rio Grande'], 'value="Rio Grande"'],

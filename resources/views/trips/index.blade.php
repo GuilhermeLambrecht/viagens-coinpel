@@ -52,6 +52,10 @@
                         <x-slot:icon><x-icon.users class="size-6" /></x-slot:icon>
                         Ver passageiros
                     </x-floating-item>
+                    <x-floating-item :href="route('trips.costs.index', ['trip' => $trip] + $query)">
+                        <x-slot:icon><x-icon.chart class="size-6" /></x-slot:icon>
+                        Custos e lucro
+                    </x-floating-item>
                     @if ($trip->isForSale())
                         <x-row-actions.sell :url="route('contracts.create-for-trip', $trip)" />
                     @endif

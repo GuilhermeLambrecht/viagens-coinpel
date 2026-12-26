@@ -7,6 +7,7 @@ use App\Enums\ContractStatus;
 use App\Enums\PackageItem;
 use App\Models\Contract;
 use App\Models\Package;
+use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,13 +129,30 @@ class ExpiredFormTest extends TestCase
         $contract->update(['status' => ContractStatus::Canceled, 'cancellation_fee' => 20]);
         $page = "/contracts/{$contract->id}/edit";
 
-        $this->sendExpired('post', "/contracts/{$contract->id}/refund", ['refund_method' => 'cash', 'amount' => '180.00'], from: $page)->assertRedirect($page);
-        $this->get($page)->assertSee(self::NOTHING_SAVED)->assertDontSee('<option value="cash" selected', false);
+        $this->sendExpired('post', "/contracts/{$contract->id}/refund", ['refund_method' => 'cash', 'refund_amount' => '180.00'], from: $page)->assertRedirect($page);
+        $this->get($page)->assertSee(self::NOTHING_SAVED)->assertDontSee('<option value="cash" selected', false)->assertSee('unsavedChanges(false)', false);
 
         $this->sendExpired('put', "/contracts/{$contract->id}/cancellation-fee", ['fee' => 'R$ 77,00'], from: $page)->assertRedirect($page);
         $this->get($page)->assertSee(self::NOTHING_SAVED)->assertDontSee('77,00');
 
         $this->assertSame([null, '20.00'], [$contract->refresh()->refund, $contract->cancellation_fee]);
+    }
+
+    public function test_cost_of_a_trip_comes_back_with_its_value(): void
+    {
+        $this->actingAs($this->user);
+
+        $trip = Trip::factory()->create();
+        $page = "/trips/{$trip->id}/costs/create?search=choco";
+
+        $this->sendExpired('post', "/trips/{$trip->id}/costs?search=choco", ['type' => 'other', 'description' => 'Ingressos', 'amount' => 'R$ 380,00'], from: $page)->assertRedirect($page);
+
+        $this->get($page)
+            ->assertSee(self::NOTHING_SAVED)
+            ->assertSee('<option value="other" selected', false)
+            ->assertSee('value="Ingressos"', false)
+            ->assertSee('value="R$ 380,00"', false);
+        $this->assertDatabaseEmpty('trip_costs');
     }
 
     public function test_data_never_shows_up_in_another_form(): void
