@@ -52,7 +52,7 @@ O `docker compose` sobe o banco de dados. O `composer setup` instala as dependê
 
 ### Dados de exemplo (opcional)
 
-O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 19 viagens, 5 pacotes e 7 contratos fictícios, com pagamentos recebidos, a vencer e um atrasado, e dois clientes a reembolsar:
+O sistema começa com as listas vazias. Este comando cadastra 6 clientes, 5 veículos, 5 motoristas, 19 viagens, 5 pacotes, 13 contratos e 9 custos fictícios, com pagamentos recebidos, a vencer e um atrasado, e dois clientes a reembolsar:
 
 ```bash
 php artisan db:seed --class=DemoSeeder
@@ -142,13 +142,13 @@ Os erros também vêm em JSON, com o motivo no campo `message`:
 
 | Requisito | Onde está |
 | --------- | --------- |
-| **RF01** Gerenciar viagens | Menu **Viagens**, com todos os campos do design e o horário de chegada. O menu "..." de cada viagem mostra os passageiros |
+| **RF01** Gerenciar viagens | Menu **Viagens**, com todos os campos do design e o horário de chegada. O menu "..." de cada viagem mostra os passageiros, os custos e o lucro |
 | **RF02** Gerenciar veículos | Menu **Veículos** |
 | **RF03** Gerenciar motoristas | Menu **Motoristas** |
 | **RF04** Gerenciar administradores | Clique no nome, no canto superior direito, e em **Usuários** |
 | **RF05** Autenticação | Tela de login. Sem entrar, nenhuma página abre |
 | **RF06** Nova senha no primeiro acesso | Janela obrigatória depois do login com a senha provisória |
-| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, como ele paga, quem vendeu e o que é devolvido em um cancelamento, e **Estatísticas** resume as viagens de cada ano |
+| **RF07** Ver todos os módulos | Todos aparecem no menu. **Clientes** cadastra quem viaja, **Pacotes** monta ofertas com itens inclusos, **Contratos** registra o que cada cliente comprou, como ele paga, quem vendeu e o que é devolvido em um cancelamento, e **Estatísticas** resume as viagens e o lucro de cada ano |
 | **RNF01** Senhas criptografadas | O banco guarda só o hash da senha, feito com bcrypt |
 | **RNF02** Laravel 12 monolítico | Telas, regras e API no mesmo projeto |
 | **RNF03** API REST com a lista de viagens | `GET /api/trips` |
@@ -170,10 +170,10 @@ app/
 │   ├── Middleware/     Usuário bloqueado, senha provisória, uma gravação por vez, formulário vencido ou desatualizado e texto inválido
 │   ├── Requests/       Validação e mensagens de cada formulário
 │   └── Resources/      Formato da viagem na API
-├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato, pagamento, reembolso e log de atividade
+├── Models/             Usuário, veículo, motorista, cliente, viagem, pacote, contrato, pagamento, reembolso, custo e log de atividade
 ├── Policies/           Quem pode bloquear, deletar e usar a API
 ├── Rules/              Confere CPF e telefone
-└── Services/           Regras da venda, dos pagamentos e da CNH, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
+└── Services/           Regras da venda, dos pagamentos e da CNH, contas da viagem, veículo e motorista livres para a viagem, limite de senhas erradas e busca do CEP
 database/
 ├── migrations/         Tabelas
 └── seeders/            Primeiro administrador e dados de exemplo
@@ -188,7 +188,7 @@ tests/Feature/          Testes por módulo
 
 ## Banco de dados
 
-Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato de um cliente, feito por um usuário e pago em uma ou mais vezes. Se ele for cancelado, o que o cliente pagou é devolvido em um reembolso.
+Cada viagem usa um veículo e um motorista. Ela é vendida por passagem avulsa ou por pacote, e cada venda é um contrato de um cliente, feito por um usuário e pago em uma ou mais vezes. Se ele for cancelado, o que o cliente pagou é devolvido em um reembolso. O que a agência gasta com a viagem fica nos custos dela.
 
 ```mermaid
 erDiagram
@@ -196,6 +196,7 @@ erDiagram
     drivers ||--o{ trips : "dirige"
     trips ||--o{ packages : "tem"
     trips ||--o{ contracts : "é vendida em"
+    trips ||--o{ trip_costs : "custa"
     packages |o--o{ contracts : "é vendido em"
     clients ||--o{ contracts : "compra"
     users |o--o{ contracts : "vende"
@@ -203,6 +204,7 @@ erDiagram
     users |o--o{ payments : "recebe"
     contracts ||--o| refunds : "é devolvido em"
     users ||--o{ refunds : "devolve"
+    users ||--o{ trip_costs : "cadastra"
     users ||--o{ personal_access_tokens : "usa a API com"
 
     vehicles {
@@ -303,6 +305,15 @@ erDiagram
         boolean canceled_contract "se cancelou o contrato junto"
     }
 
+    trip_costs {
+        bigint id PK
+        bigint trip_id FK
+        varchar type "combustível, pedágio, hospedagem, motorista ou outros"
+        varchar description "opcional, menos em outros"
+        numeric amount "valor"
+        bigint creator_id FK "quem cadastrou"
+    }
+
     users {
         bigint id PK
         varchar name "nome"
@@ -341,7 +352,7 @@ erDiagram
 ## Decisões
 
 - **Horário de chegada:** o teste pede, mas o design não tem o campo. Data e horário de chegada ficam no fim de "Informações da viagem", porque há viagens que chegam no dia seguinte.
-- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote, e cliente, viagem, pacote ou usuário com contrato. O usuário que já vendeu, recebeu um pagamento ou fez um reembolso pode ser bloqueado. O sistema avisa o motivo, e o banco também impede.
+- **O que já foi usado não pode ser deletado,** para não perder o histórico: veículo ou motorista com viagem, viagem com pacote ou custo, e cliente, viagem, pacote ou usuário com contrato. O usuário que já vendeu, recebeu um pagamento, fez um reembolso ou cadastrou um custo pode ser bloqueado. O sistema avisa o motivo, e o banco também impede.
 - **O mesmo veículo ou motorista não fica em duas viagens ao mesmo tempo.** Só uma viagem cancelada libera os dois, e uma pode sair no minuto em que a outra chega.
 - **A CNH do motorista precisa servir para a viagem:** valer até o dia da chegada e ter a categoria do veículo. Com mais de 8 passageiros, o Código de Trânsito exige D ou E ([artigo 143](https://www.ctbdigital.com.br/artigo/art143)), que só podem ser tiradas a partir dos 21 anos ([artigo 145](https://www.ctbdigital.com.br/artigo/art145)). Até 8, só a de moto não serve.
 - **Enquanto a viagem não chega, a CNH que ela exige fica protegida.** O motorista não pode perder, rebaixar nem encurtar essa CNH, e o veículo não passa de 8 lugares se quem vai dirigir não tem D ou E.
@@ -350,7 +361,7 @@ erDiagram
 - **Remarcar, cancelar ou reabrir uma viagem já vendida pede uma confirmação,** que mostra quantas pessoas compraram e, ao cancelar, quanto já foi pago. Tudo isso é permitido, porque imprevistos acontecem, mas alguém precisa avisar os clientes. Mudar a rota pede a mesma confirmação.
 - **Quando duas pessoas salvam ao mesmo tempo, a segunda espera a primeira terminar** e é conferida com os dados já atualizados. Sem isso, as duas venderiam o último lugar ou usariam o mesmo veículo. A trava é do PostgreSQL e se abre sozinha no fim, mesmo se der erro. Se o servidor falhar no meio, nada fica salvo pela metade.
 - **Quem salva uma página aberta há tempo não desfaz o que outra pessoa mudou.** Se o cadastro mudou depois que a página abriu, nada é salvo, e ela volta com os dados atuais e um aviso.
-- **As Estatísticas contam a viagem pela data de saída.** As canceladas entram só no total e no cartão delas, porque não aconteceram. O design não tem esta tela, então ela usa as cores e as peças das outras.
+- **As Estatísticas contam a viagem pela data de saída.** As canceladas ficam fora dos gráficos, porque não aconteceram, mas o dinheiro delas entra nas contas do ano. O design não tem esta tela, então ela usa as cores e as peças das outras.
 - **O cadastro de clientes pede só o que o sistema usa,** porque são dados pessoais. O e-mail é opcional e pode se repetir, já que uma família pode usar o mesmo. A data de nascimento serve para apontar quem é menor de idade. O design não tem esta tela, então ela segue a de Veículos.
 - **O pacote é outra forma de vender a mesma viagem.** O design chama o preço da viagem de "passagem avulsa". O pacote soma itens, como hospedagem e ingressos, por um valor fechado. Só dá para criar pacote de uma viagem em andamento que ainda não saiu. O design não tem esta tela, então ela também segue a de Veículos.
 - **O contrato registra a venda de uma viagem a um cliente,** por passagem avulsa ou por pacote. Cada um vale por uma pessoa e guarda o valor do dia da venda, mesmo que o preço mude depois. Se o valor, o horário, a rota ou os itens mudarem durante a venda, o sistema avisa antes de salvar. Feita a venda, só dá para receber os pagamentos, cancelar e devolver o dinheiro, e o cancelamento é definitivo: o lugar já pode ter sido vendido, então quem muda de ideia compra de novo. Em pacote já vendido, só mudam o nome e o valor. O design não tem esta tela, então ela também segue a de Veículos.
@@ -367,6 +378,9 @@ erDiagram
 - **Uma viagem não vende mais lugares do que o veículo tem.** Contrato pendente ou pago ocupa um lugar, e o cancelado libera. Por isso, a viagem não troca para um veículo pequeno demais, e a capacidade do veículo não fica abaixo do que já foi vendido.
 - **Cada viagem mostra quem vai nela.** Em **Ver passageiros**, no menu "..." da viagem, aparecem os lugares vendidos e livres, quanto já foi pago, quanto falta receber e os dados de cada passageiro. O contrato cancelado não entra. Se a viagem for cancelada, a tela mostra quem precisa ser avisado ou reembolsado, inclusive quem já tinha pago e desistido, com o total pago, as multas, o que já foi devolvido e o que falta. Editar o contrato ou o cadastro de um passageiro volta para esta tela. O design não tem esta tela, então ela usa as peças das outras.
 - **A lista de embarque é feita para o papel,** com espaço para marcar quem embarcou. Ela vai na mão do motorista ou do guia, então não mostra valores nem quem está devendo. Não é o documento oficial da ANTT.
+- **Cada viagem mostra se deu lucro.** Em **Custos e lucro**, no menu "..." da viagem, a agência cadastra o que gastou e vê o que recebeu, o que falta receber e o resultado. O recebido é só o que fica com ela: os pagamentos e as multas, sem o que já voltou ou ainda vai voltar para os clientes. Um prejuízo aparece com o sinal de menos, em vermelho. O design não tem esta tela, então ela usa as peças das outras.
+- **Todo custo pode ser cadastrado, corrigido ou deletado a qualquer momento,** também depois da viagem ou se ela for cancelada, porque a conta do posto pode chegar depois e o hotel pode não devolver a reserva. O log guarda quem mudou o quê.
+- **O lucro do ano conta cada viagem no mês em que ela sai,** e não no mês do pagamento, para o dinheiro ficar junto dos custos que ele pagou. Só entram os custos das viagens: aluguel, salários e outras contas da agência ficam fora.
 - **Quem ainda não fez 18 anos no dia da saída aparece como "Menor de idade",** para a agência conferir se a pessoa precisa de autorização para viajar. Clientes de antes da data de nascimento aparecem como "Não informado" até a próxima edição, que exige a data. Eles ainda podem comprar.
 - **A venda começa de onde a pessoa estiver.** O menu "..." de uma viagem ou de um cliente abre a venda com ele já escolhido. O cliente é achado enquanto se digita o nome ou o CPF, e quem não tem cadastro é cadastrado junto com a compra. Se a venda for recusada, o cliente novo também não é salvo.
 - **Duplicar uma viagem ou criar a volta só preenche o cadastro.** Nada é salvo até enviar o formulário, com todas as regras de sempre. As datas ficam em branco, para ninguém salvar a antiga sem querer. Os pacotes não são copiados.
