@@ -65,10 +65,10 @@ class UserController extends Controller
 
         $list = redirect()->route('users.index', $request->query());
 
-        if ($user->sales()->exists() || $user->receivedPayments()->exists()) {
+        if ($user->sales()->exists() || $user->receivedPayments()->exists() || $user->refunds()->exists()) {
             $advice = $user->isBlocked() ? 'O acesso já está bloqueado.' : 'Para tirar o acesso, use "Bloquear usuário".';
 
-            return $list->with('error', "O usuário {$user->name} tem vendas ou pagamentos registrados e não pode ser deletado. {$advice}");
+            return $list->with('error', "O usuário {$user->name} tem vendas, pagamentos ou reembolsos registrados e não pode ser deletado. {$advice}");
         }
 
         $user->delete();

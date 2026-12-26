@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Auth\FirstAccessController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CancellationFeeController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientSearchController;
 use App\Http\Controllers\ContractController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentReceiptController;
+use App\Http\Controllers\RefundController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserBlockController;
@@ -72,6 +74,11 @@ Route::middleware(['auth', 'auth.session', 'cache.headers:no_store', SaveOneAtAT
         Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
         Route::post('payments/{payment}/receipt', [PaymentReceiptController::class, 'store'])->name('payments.receive');
         Route::delete('payments/{payment}/receipt', [PaymentReceiptController::class, 'destroy'])->name('payments.undo-receipt');
+
+        // Quem cancelou recebe de volta o que pagou, menos a multa.
+        Route::put('contracts/{contract}/cancellation-fee', [CancellationFeeController::class, 'update'])->name('contracts.update-fee');
+        Route::post('contracts/{contract}/refund', [RefundController::class, 'store'])->name('contracts.refund');
+        Route::delete('contracts/{contract}/refund', [RefundController::class, 'destroy'])->name('contracts.undo-refund');
 
         Route::get('statistics', StatisticsController::class)->name('statistics.index');
 

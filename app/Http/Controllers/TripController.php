@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TripStatus;
 use App\Http\Controllers\Concerns\PaginatesLists;
 use App\Http\Requests\ListTripsRequest;
 use App\Http\Requests\TripRequest;
@@ -68,7 +69,13 @@ class TripController extends Controller
 
     public function update(TripRequest $request, Trip $trip): RedirectResponse
     {
+        $wasCanceled = $trip->status === TripStatus::Canceled;
+
         $trip->update($request->tripData());
+
+        if (! $wasCanceled && $trip->status === TripStatus::Canceled && $trip->hasRefundsToGive()) {
+            return redirect()->route('trips.index', $request->query())->with('success', 'Viagem atualizada. Veja quem precisa ser reembolsado em "Ver passageiros".');
+        }
 
         $moved = match ($count = $trip->bringPaymentsForward()) {
             0 => '',

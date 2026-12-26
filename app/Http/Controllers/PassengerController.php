@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TripStatus;
 use App\Models\Trip;
 use Illuminate\View\View;
 
 /**
- * Quem vai em uma viagem. Cada contrato que ocupa um lugar vale por um passageiro.
+ * Quem vai em uma viagem. Cada contrato que ocupa um lugar vale por um passageiro. Se ela foi cancelada, é com quem falta acertar.
  */
 class PassengerController extends Controller
 {
     public function index(Trip $trip): View
     {
-        return view('passengers.index', ['trip' => $trip, 'contracts' => $trip->passengerContracts()]);
+        $isCanceled = $trip->status === TripStatus::Canceled;
+
+        return view('passengers.index', [
+            'trip' => $trip,
+            'isCanceled' => $isCanceled,
+            'contracts' => $isCanceled ? $trip->contractsToSettle() : $trip->passengerContracts(),
+        ]);
     }
 
     /**

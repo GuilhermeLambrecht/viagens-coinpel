@@ -162,7 +162,7 @@ class ChangeLogTest extends TestCase
         $this->delete("/contracts/{$contract->id}")->assertSessionHas('success');
 
         $this->assertSame([$contract->id, 'Deletou o contrato de Ana Martins na viagem ChocoFest'], [$this->lastActivity()->record_id, $this->lastActivity()->description]);
-        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nDesconto: R$ 0,00\nSituação: Pendente", $this->lastActivity()->details);
+        $this->assertSame("Cliente: Ana Martins\nViagem: ChocoFest - 28/12/2026 15:00, veículo 202\nCompra: Passagem avulsa\nVendido por: Pedro Costa\nValor: R$ 1.390,00\nDesconto: R$ 0,00\nMulta: R$ 0,00\nSituação: Pendente", $this->lastActivity()->details);
     }
 
     public function test_other_order_of_the_same_options_is_not_a_change(): void

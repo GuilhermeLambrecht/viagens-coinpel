@@ -15,6 +15,9 @@ enum ContractStatus: string
     /** Não é uma situação: são os pendentes com um pagamento vencido. */
     public const LATE_FILTER = 'late';
 
+    /** Também não é: são os cancelados, ou de uma viagem cancelada, com dinheiro a devolver. */
+    public const TO_REFUND_FILTER = 'to_refund';
+
     case Pending = 'pending';
     case Paid = 'paid';
     case Canceled = 'canceled';
@@ -35,7 +38,7 @@ enum ContractStatus: string
      */
     public static function filterOptions(): array
     {
-        return [...self::options(), self::LATE_FILTER => 'Atrasado'];
+        return [...self::options(), self::LATE_FILTER => 'Atrasado', self::TO_REFUND_FILTER => 'A reembolsar'];
     }
 
     /**

@@ -25,13 +25,13 @@
         </dl>
 
         @include('payments.list')
+        @include('refunds.summary')
 
-        <div x-data="{ status: {{ Js::from(request()->oldText('status', $contract->status->value)) }} }">
-            <x-select name="status" label="Situação" :options="$contract->status->nextOptions()" :value="$contract->status->value" :placeholder="false" :disabled="$isCanceled" required @change="status = $el.value" />
-            @unless ($isCanceled)
-                <p x-show="status === 'canceled'" x-cloak aria-live="polite" class="mt-[13px] text-sm leading-4 text-muted">O cancelamento é definitivo e libera o lugar na viagem.</p>
-            @endunless
-        </div>
+        @if ($isCanceled)
+            <x-select name="status" label="Situação" :options="$contract->status->nextOptions()" :value="$contract->status->value" :placeholder="false" disabled />
+        @else
+            @include('contracts.cancellation')
+        @endif
     @else
         @include('contracts.client')
         @include('contracts.purchase')

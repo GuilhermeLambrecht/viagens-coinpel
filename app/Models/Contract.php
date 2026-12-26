@@ -38,6 +38,7 @@ class Contract extends Model
         'seller_id',
         'price',
         'discount',
+        'cancellation_fee',
         'status',
     ];
 
@@ -46,6 +47,7 @@ class Contract extends Model
      */
     protected $attributes = [
         'discount' => 0,
+        'cancellation_fee' => 0,
         'status' => ContractStatus::Pending->value,
     ];
 
@@ -67,6 +69,7 @@ class Contract extends Model
         return [
             'price' => 'decimal:2',
             'discount' => 'decimal:2',
+            'cancellation_fee' => 'decimal:2',
             'status' => ContractStatus::class,
         ];
     }
@@ -128,6 +131,26 @@ class Contract extends Model
     }
 
     /**
+     * O que foi devolvido ao cliente, se o contrato ou a viagem foi cancelada.
+     *
+     * @return HasOne<Refund, $this>
+     */
+    public function refund(): HasOne
+    {
+        return $this->hasOne(Refund::class)->chaperone();
+    }
+
+    /**
+     * O que uma lista precisa para mostrar quem está atrasado e quem tem dinheiro a receber de volta, sem outra consulta a cada linha.
+     *
+     * @param  Builder<Contract>  $query
+     */
+    public function scopeWithMoney(Builder $query): void
+    {
+        $query->with(['nextPayment', 'refund'])->withSum(['payments as received_amount' => fn (Builder $query) => $query->received()], 'amount');
+    }
+
+    /**
      * Um contrato ou uma viagem que foi cancelada não tem mais o que receber.
      */
     public function isCollectable(): bool
@@ -153,6 +176,69 @@ class Contract extends Model
         $query->where('status', ContractStatus::Pending)
             ->whereRelation('trip', 'status', '<>', TripStatus::Canceled)
             ->whereHas('payments', fn (Builder $query) => $query->pending()->where('due_date', '<', today()));
+    }
+
+    /**
+     * O que o cliente já pagou. Em uma lista de contratos, usar withMoney().
+     */
+    public function receivedAmount(): string
+    {
+        $amount = match (true) {
+            $this->hasAttribute('received_amount') => $this->received_amount,
+            $this->relationLoaded('payments') => $this->payments->whereNotNull('received_at')->sum('amount'),
+            default => $this->payments()->received()->sum('amount'),
+        };
+
+        return number_format((float) $amount, 2, '.', '');
+    }
+
+    /**
+     * O que o cliente pagou, menos a multa de quem desistiu.
+     */
+    public function refundAmount(): string
+    {
+        return number_format((float) $this->receivedAmount() - (float) $this->cancellation_fee, 2, '.', '');
+    }
+
+    /**
+     * Quem cancelou, o cliente ou a agência, muda só a multa. Nos dois casos, o que ele pagou precisa ser acertado.
+     */
+    public function isSettling(): bool
+    {
+        return ($this->status === ContractStatus::Canceled || $this->trip->status === TripStatus::Canceled) && $this->receivedAmount() > 0;
+    }
+
+    public function isToRefund(): bool
+    {
+        return $this->isSettling() && ! $this->refund && $this->refundAmount() > 0;
+    }
+
+    /**
+     * Os mesmos contratos do isToRefund().
+     *
+     * @param  Builder<Contract>  $query
+     */
+    public function scopeToRefund(Builder $query): void
+    {
+        $query->doesntHave('refund')
+            ->where(fn (Builder $query) => $query->where('status', ContractStatus::Canceled)->orWhereRelation('trip', 'status', TripStatus::Canceled))
+            ->whereRaw('(select sum(payments.amount) from payments where payments.contract_id = contracts.id and payments.received_at is not null) > contracts.cancellation_fee');
+    }
+
+    /**
+     * A multa é de quem desiste. Quem ainda ia viajar quando a agência cancelou a viagem recebe tudo de volta.
+     */
+    public function canChargeFee(): bool
+    {
+        return $this->trip->status !== TripStatus::Canceled && ! $this->refund && $this->receivedAmount() > 0;
+    }
+
+    /**
+     * Um erro na multa pode ser corrigido até o dinheiro ser devolvido, mesmo que depois a agência também cancele a viagem.
+     */
+    public function canChangeFee(): bool
+    {
+        return $this->status === ContractStatus::Canceled && ! $this->refund && ($this->cancellation_fee > 0 || $this->canChargeFee());
     }
 
     /**
@@ -201,6 +287,21 @@ class Contract extends Model
         return $this->formatPrice($this->discount);
     }
 
+    public function formattedFee(): string
+    {
+        return $this->formatPrice($this->cancellation_fee);
+    }
+
+    public function formattedReceived(): string
+    {
+        return $this->formatPrice($this->receivedAmount());
+    }
+
+    public function formattedRefund(): string
+    {
+        return $this->formatPrice($this->refundAmount());
+    }
+
     public function activityName(): string
     {
         return "o contrato de {$this->description()}";
@@ -215,6 +316,7 @@ class Contract extends Model
             'seller_id' => $this->loggedField('Vendido por', $this->sellerName()),
             'price' => $this->loggedField('Valor', $this->formattedPrice()),
             'discount' => $this->loggedField('Desconto', $this->formattedDiscount()),
+            'cancellation_fee' => $this->loggedField('Multa', $this->formattedFee()),
             'status' => $this->loggedField('Situação', $this->status->label()),
         ];
     }

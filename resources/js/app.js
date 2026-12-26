@@ -1,6 +1,7 @@
 import mask from '@alpinejs/mask';
 import Alpine from 'alpinejs';
 import clientPicker from './client-picker';
+import contractCancellation from './contract-cancellation';
 import drawer from './drawer';
 import phoneInput from './phone-input';
 import photoPicker from './photo-picker';
@@ -15,6 +16,7 @@ window.Alpine = Alpine;
 
 Alpine.plugin(mask);
 Alpine.data('clientPicker', clientPicker);
+Alpine.data('contractCancellation', contractCancellation);
 Alpine.data('drawer', drawer);
 Alpine.data('phoneInput', phoneInput);
 Alpine.data('photoPicker', photoPicker);

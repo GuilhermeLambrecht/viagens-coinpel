@@ -1,15 +1,6 @@
+import { format, toCents } from './money';
+
 const MAX_INSTALLMENTS = 12;
-
-const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-
-const format = (cents) => currency.format(cents / 100);
-
-/** "R$ 1.250,5" vira 125050. */
-const toCents = (text) => {
-    const [reais, cents = ''] = text.replace(/[^\d,]/g, '').split(',');
-
-    return Number(reais) * 100 + Number(cents.padEnd(2, '0'));
-};
 
 /** O mesmo dia, alguns meses depois. De 31/01, um mês depois é o último dia de fevereiro. */
 const addMonths = (date, months) => {
@@ -53,7 +44,7 @@ export default (data) => ({
         }
     },
 
-    // O espaço depois do "R$" é de um tipo especial, que não quebra a linha, mas o servidor não reconheceria.
+    // O servidor não reconheceria o espaço especial do format().
     payAll() {
         this.downPayment = format(this.total).replace(/\s/g, ' ');
     },

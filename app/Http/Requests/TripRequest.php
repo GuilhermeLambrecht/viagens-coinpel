@@ -140,25 +140,35 @@ class TripRequest extends FormRequest
             return;
         }
 
-        $people = $trip->soldSeats()->count();
+        $people = match ($count = $trip->soldSeats()->count()) {
+            0 => '',
+            1 => '1 pessoa já comprou esta viagem.',
+            default => "{$count} pessoas já compraram esta viagem.",
+        };
 
-        if ($people) {
-            $validator->errors()->add('confirmed', ($people === 1 ? '1 pessoa já comprou esta viagem.' : "{$people} pessoas já compraram esta viagem.").$this->paymentsNotice($trip));
+        if ($notice = trim($people.$this->moneyNotice($trip))) {
+            $validator->errors()->add('confirmed', $notice);
         }
     }
 
     /**
-     * Se a viagem voltar para a data antiga, estes vencimentos não voltam. Por isso o aviso vem antes.
+     * O que muda no dinheiro de quem comprou. Se a viagem voltar para a data antiga, os vencimentos não voltam, então o aviso vem antes.
      */
-    private function paymentsNotice(Trip $trip): string
+    private function moneyNotice(Trip $trip): string
     {
-        $count = $this->input('status') === TripStatus::Canceled->value ? 0 : $trip->paymentsDueAfter($this->moment('departure'))->count();
+        if ($this->input('status') === TripStatus::Canceled->value) {
+            return $trip->payments()->received()->exists() ? " Já foram pagos {$trip->formattedReceived()}, que precisam ser devolvidos." : '';
+        }
 
-        return match ($count) {
+        $moved = match ($count = $trip->paymentsDueAfter($this->moment('departure'))->count()) {
             0 => '',
             1 => ' 1 pagamento vai passar a vencer no novo dia da saída.',
             default => " {$count} pagamentos vão passar a vencer no novo dia da saída.",
         };
+
+        $isReopening = $trip->status === TripStatus::Canceled;
+
+        return $moved.($isReopening && $trip->refunds()->exists() ? ' Quem já foi reembolsado continua com o contrato cancelado.' : '');
     }
 
     /**

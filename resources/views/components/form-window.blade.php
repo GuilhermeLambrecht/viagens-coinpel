@@ -3,14 +3,14 @@
 {{--
     Janela com um formulário curto. Recebe o texto e, em "fields", os campos. Basta uma por página, e qualquer botão abre com:
     $dispatch('open-window', { id: 'id da janela', url: 'endereço que recebe o envio', ... })
-    O que mais vier no evento pode ser usado no texto e nos campos. A data é esquecida ao fechar: se viesse igual, o Alpine não preencheria o campo de novo.
+    O que mais vier no evento pode ser usado no texto e nos campos. A data e a multa são esquecidas ao fechar: se viessem iguais, o Alpine não preencheria o campo de novo.
 --}}
 <x-dialog
     :$id
     :$title
-    x-data="{ id: '{{ $id }}', url: '', name: '', dueDate: '', lastDay: '' }"
+    x-data="{ id: '{{ $id }}', url: '', name: '', dueDate: '', lastDay: '', amount: '', price: '', fee: '' }"
     @open-window.window="if ($event.detail.id === id) { Object.assign($data, $event.detail); $refs.form.reset(); $el.showModal(); }"
-    @close="dueDate = ''"
+    @close="dueDate = fee = ''"
 >
     {{ $slot }}
 
