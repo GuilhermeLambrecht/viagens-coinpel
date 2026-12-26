@@ -108,6 +108,14 @@ class User extends Authenticatable
         return $this->hasMany(Payment::class, 'receiver_id');
     }
 
+    /**
+     * @return HasMany<Refund, $this>
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class, 'refunder_id');
+    }
+
     public function isBlocked(): bool
     {
         return $this->blocked_at !== null;

@@ -18,6 +18,8 @@ enum ActivityAction: string
     case Unblocked = 'unblocked';
     case Received = 'received';
     case ReceiptUndone = 'receipt_undone';
+    case Refunded = 'refunded';
+    case RefundUndone = 'refund_undone';
     case LoggedIn = 'logged_in';
     case LoggedOut = 'logged_out';
     case LoginFailed = 'login_failed';
@@ -32,6 +34,8 @@ enum ActivityAction: string
             self::Unblocked => 'Desbloqueio',
             self::Received => 'Recebimento',
             self::ReceiptUndone => 'Recebimento desfeito',
+            self::Refunded => 'Reembolso',
+            self::RefundUndone => 'Reembolso desfeito',
             self::LoggedIn => 'Entrada no sistema',
             self::LoggedOut => 'Saída do sistema',
             self::LoginFailed => 'Tentativa recusada',
@@ -51,6 +55,8 @@ enum ActivityAction: string
             self::Unblocked => 'Desbloqueou',
             self::Received => 'Recebeu',
             self::ReceiptUndone => 'Marcou como não recebido',
+            self::Refunded => 'Fez',
+            self::RefundUndone => 'Desfez',
             self::LoggedIn => 'Entrou no sistema',
             self::LoggedOut => 'Saiu do sistema',
             self::LoginFailed => 'Tentou entrar no sistema',
