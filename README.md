@@ -10,7 +10,7 @@ Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática d
 | **Página da viagem** | **No celular** |
 | ![Página da viagem](docs/screens/08-trips/form.png) | ![Lista, sino e página da viagem no celular](docs/screens/08-trips/mobile.png) |
 
-**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Banco de dados](#banco-de-dados) · [Decisões](#decisões) · [Testes](#testes) · [Problemas comuns](#problemas-comuns)
+**Neste arquivo:** [Tecnologias](#tecnologias) · [Como executar](#como-executar) · [Primeiro acesso](#primeiro-acesso) · [API](#api) · [Requisitos do teste](#requisitos-do-teste) · [Estrutura](#estrutura) · [Banco de dados](#banco-de-dados) · [Decisões](#decisões) · [Testes](#testes) · [Publicar em um servidor](#publicar-em-um-servidor) · [Problemas comuns](#problemas-comuns)
 
 ## Tecnologias
 
@@ -389,7 +389,7 @@ erDiagram
 - **A busca procura palavra por palavra,** sem diferenciar maiúsculas nem acentos. "ana martins" acha Ana Paula Martins, e "maria chocofest" acha o contrato da Maria nessa viagem. Com um filtro ligado, o botão **Filtrar** mostra uma bolinha, e a lista oferece **Limpar busca e filtros**.
 - **O que foi digitado não se perde sem aviso.** Se algo mudou, o sistema pergunta antes de fechar a gaveta com Esc ou clicando fora, de abrir outro link, de voltar e de recarregar. No iPhone, voltar e recarregar não permitem a pergunta. Só **Cancelar** e o **X** saem direto. Se a página ficar parada por mais de duas horas, a sessão termina, mas os dados voltam ao formulário depois do login. Senha e foto não ficam guardadas e precisam ser informadas de novo.
 - **Usuário bloqueado sai na hora:** na próxima página que abrir, ele volta para o login. Os tokens da API também param de funcionar.
-- **Senhas erradas têm limite:** por minuto, em um mesmo IP, cinco com o mesmo e-mail e vinte no total, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `trustProxies`, senão todos parecem ter o mesmo IP.
+- **Senhas erradas têm limite:** por minuto, em um mesmo IP, cinco com o mesmo e-mail e vinte no total, somando o site e a API. O segundo limite é mais alto porque os computadores de uma agência costumam usar a mesma internet. Se o sistema ficar atrás de um proxy, ele precisa ser informado em `TRUSTED_PROXIES`, no `.env`, senão todos parecem ter o mesmo IP.
 - **Mudar o próprio e-mail ou a própria senha pede a senha atual.** Assim, quem encontra o computador aberto não toma a conta. A senha nova precisa de letra e número.
 - **O navegador não guarda as páginas do sistema.** Depois de sair, o botão "voltar" abre o login, e não a última lista, que pode ter CPFs.
 - **Ninguém bloqueia nem deleta a própria conta,** então sempre sobra um administrador ativo.
@@ -413,6 +413,27 @@ php artisan test
 ```
 
 Os testes usam o PostgreSQL do Docker, em um banco separado, e não mexem nos dados do sistema. Os que enviam foto também precisam da extensão `gd`. Para conferir o estilo do código, `php vendor/bin/pint --test`.
+
+## Publicar em um servidor
+
+O servidor só precisa do Docker e de um proxy com HTTPS, como o Nginx ou o Caddy, apontado para `127.0.0.1:8080`.
+
+```bash
+git clone https://github.com/GuilhermeLambrecht/viagens-coinpel.git
+cd viagens-coinpel
+cp .env.production.example .env
+```
+
+Preencher no `.env` o endereço do site, a chave, a senha do banco e o primeiro administrador. O próprio arquivo diz como criar a chave e a senha. Depois:
+
+```bash
+docker compose up -d --build --wait
+docker compose exec app php artisan db:seed --force
+```
+
+O primeiro comando sobe o sistema e cria as tabelas. O segundo cria o administrador, só na primeira vez. Os dados de exemplo são opcionais: `docker compose exec app php artisan db:seed --class=DemoSeeder --force`.
+
+Para atualizar, `git pull` e `docker compose up -d --build --wait`. Os cadastros e as fotos ficam em volumes do Docker e continuam lá.
 
 ## Problemas comuns
 
