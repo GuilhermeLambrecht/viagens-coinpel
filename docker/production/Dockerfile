@@ -4,7 +4,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY vite.config.js ./
 COPY resources resources
-RUN npm run build
+# As cores do status da viagem ficam em app/Enums, e o Tailwind só gera as classes que encontra.
+COPY app app
+RUN npm run build && grep -q bg-success public/build/assets/*.css
 
 FROM dunglas/frankenphp:1-php8.4-alpine
 RUN install-php-extensions opcache pdo_pgsql
