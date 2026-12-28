@@ -4,6 +4,9 @@ Sistema web para gerenciar as viagens de turismo de uma empresa fictícia: viage
 
 Foi desenvolvido como teste prático para a COINPEL (Companhia de Informática de Pelotas), seguindo o design do Figma fornecido.
 
+- **Sistema no ar:** https://coinpel.lambrecht.com.br
+- **Vídeo de apresentação:** https://drive.google.com/file/d/14acb6o6vASbe9oQ9k58mr3PTOeo2LPYl/view
+
 | Login | Viagens |
 | ----- | ------- |
 | ![Tela de login](docs/screens/04-login/login.png) | ![Lista de viagens](docs/screens/08-trips/list.png) |
